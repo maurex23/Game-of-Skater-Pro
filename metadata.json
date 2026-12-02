@@ -1,0 +1,6 @@
+{
+  "name": "Skatepark Pro",
+  "description": "App de skate estilo arcade com treino de manobras em 5 niveis, Game of Skate, modo Linha, registro de sessoes e detector por giroscopio.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

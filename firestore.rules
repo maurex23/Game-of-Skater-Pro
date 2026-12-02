@@ -1,0 +1,126 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidSession(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.dateKey is string &&
+             data.dateKey.size() == 10 &&
+             data.dateKey.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+             data.spotName is string &&
+             data.spotName.size() <= 60 &&
+             data.notes is string &&
+             data.notes.size() <= 300 &&
+             data.totalHits is int &&
+             data.totalHits >= 0 &&
+             data.totalHits <= 100000 &&
+             data.totalMisses is int &&
+             data.totalMisses >= 0 &&
+             data.totalMisses <= 100000 &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    function isValidSessionEntry(data, userId, sessionId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.sessionId is string &&
+             data.sessionId == sessionId &&
+             data.trickId is string &&
+             data.trickId.size() >= 1 &&
+             data.trickId.size() <= 80 &&
+             data.trickName is string &&
+             data.trickName.size() >= 1 &&
+             data.trickName.size() <= 80 &&
+             data.category in ['SOLO', 'BORDA', 'GRIND', 'AEREO', 'TRANSITION'] &&
+             data.level is int &&
+             data.level >= 1 &&
+             data.level <= 5 &&
+             data.hits is int &&
+             data.hits >= 0 &&
+             data.hits <= 10000 &&
+             data.misses is int &&
+             data.misses >= 0 &&
+             data.misses <= 10000 &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    match /users/{userId}/sessions/{sessionId} {
+      allow get: if isOwner(userId) && isValidId(sessionId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(sessionId) &&
+                       incoming().keys().hasAll(['userId', 'dateKey', 'spotName', 'notes', 'totalHits', 'totalMisses', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'dateKey', 'spotName', 'notes', 'totalHits', 'totalMisses', 'createdAt', 'updatedAt']) &&
+                       isValidSession(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(sessionId) &&
+                       isValidSession(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().dateKey == existing().dateKey &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['spotName', 'notes', 'totalHits', 'totalMisses', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(sessionId);
+
+      match /entries/{entryId} {
+        allow get: if isOwner(userId) && isValidId(sessionId) && isValidId(entryId);
+        allow list: if isOwner(userId) && isValidId(sessionId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(sessionId) &&
+                         isValidId(entryId) &&
+                         incoming().keys().hasAll(['userId', 'sessionId', 'trickId', 'trickName', 'category', 'level', 'hits', 'misses', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'sessionId', 'trickId', 'trickName', 'category', 'level', 'hits', 'misses', 'createdAt', 'updatedAt']) &&
+                         isValidSessionEntry(incoming(), userId, sessionId) &&
+                         (
+                           exists(/databases/$(database)/documents/users/$(userId)/sessions/$(sessionId)) ||
+                           existsAfter(/databases/$(database)/documents/users/$(userId)/sessions/$(sessionId))
+                         );
+
+        allow update: if isOwner(userId) &&
+                         isValidId(sessionId) &&
+                         isValidId(entryId) &&
+                         isValidSessionEntry(incoming(), userId, sessionId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().sessionId == existing().sessionId &&
+                         incoming().trickId == existing().trickId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['trickName', 'category', 'level', 'hits', 'misses', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(sessionId) && isValidId(entryId);
+      }
+    }
+  }
+}

@@ -1,0 +1,131 @@
+{
+  "entities": {
+    "TrainingSession": {
+      "title": "TrainingSession",
+      "description": "A daily skateboard training session summary owned by a user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated Firebase user UID."
+        },
+        "dateKey": {
+          "type": "string",
+          "description": "Session date key in YYYY-MM-DD format."
+        },
+        "spotName": {
+          "type": "string",
+          "description": "Name of the skatepark or street spot."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional training notes for the day."
+        },
+        "totalHits": {
+          "type": "integer",
+          "description": "Total landed tricks in the session."
+        },
+        "totalMisses": {
+          "type": "integer",
+          "description": "Total missed attempts in the session."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when session was created (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when session was last updated (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "dateKey",
+        "spotName",
+        "notes",
+        "totalHits",
+        "totalMisses",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SessionTrickEntry": {
+      "title": "SessionTrickEntry",
+      "description": "Per-trick hits and misses recorded within a daily training session.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated Firebase user UID."
+        },
+        "sessionId": {
+          "type": "string",
+          "description": "Parent session document ID."
+        },
+        "trickId": {
+          "type": "string",
+          "description": "Unique identifier of the trick."
+        },
+        "trickName": {
+          "type": "string",
+          "description": "Display name of the trick."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["SOLO", "BORDA", "GRIND", "AEREO", "TRANSITION"],
+          "description": "Trick category."
+        },
+        "level": {
+          "type": "integer",
+          "description": "Difficulty level from 1 to 5."
+        },
+        "hits": {
+          "type": "integer",
+          "description": "Number of landed attempts for this trick."
+        },
+        "misses": {
+          "type": "integer",
+          "description": "Number of missed attempts for this trick."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when entry was created (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when entry was updated (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "sessionId",
+        "trickId",
+        "trickName",
+        "category",
+        "level",
+        "hits",
+        "misses",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/sessions/{sessionId}": {
+      "schema": {
+        "$ref": "#/entities/TrainingSession"
+      },
+      "description": "User-isolated daily skate training session logs."
+    },
+    "/users/{userId}/sessions/{sessionId}/entries/{entryId}": {
+      "schema": {
+        "$ref": "#/entities/SessionTrickEntry"
+      },
+      "description": "Per-trick hits and misses inside a daily training session."
+    }
+  }
+}
