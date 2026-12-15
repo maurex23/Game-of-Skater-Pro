@@ -24,15 +24,32 @@ import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.snapshots
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.tasks.await
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicLong
+
+data class ModeSessionSnapshot(
+    val sessionId: String,
+    val dateKey: String,
+    val spotName: String,
+    val summaryNotes: String,
+    val totalHits: Long,
+    val totalMisses: Long,
+    val entries: List<TrickLogInput>
+)
 
 class SessionRepository(
     private val db: FirebaseFirestore,
@@ -45,6 +62,9 @@ class SessionRepository(
         ),
         sessionDao = SkateDatabase.getInstance(context.applicationContext).sessionDao()
     )
+
+    private val persistScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val persistMutex = Mutex()
 
     private fun isOffline(userId: String): Boolean = userId == OFFLINE_USER_ID
 
@@ -61,7 +81,7 @@ class SessionRepository(
             return sessionDao.observeSessions().map { list ->
                 list.map { entity ->
                     TrainingSession(
-                        id = entity.dateKey,
+                        id = entity.sessionId,
                         userId = OFFLINE_USER_ID,
                         dateKey = entity.dateKey,
                         spotName = entity.spotName,
@@ -86,6 +106,10 @@ class SessionRepository(
                         snapshot.toObjects(
                             TrainingSession::class.java,
                             DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
+                        ).sortedWith(
+                            compareByDescending<TrainingSession> { it.dateKey }
+                                .thenByDescending { it.updatedAt?.seconds ?: 0L }
+                                .thenByDescending { it.updatedAt?.nanoseconds ?: 0 }
                         )
                     }
                     .catch { error ->
@@ -180,6 +204,7 @@ class SessionRepository(
 
                 sessionDao.upsertSession(
                     LocalSessionEntity(
+                        sessionId = dateKey,
                         dateKey = dateKey,
                         spotName = finalSpot,
                         notes = finalNotes,
@@ -324,6 +349,7 @@ class SessionRepository(
                 val existing = sessionDao.getSession(dateKey)
                 sessionDao.upsertSession(
                     LocalSessionEntity(
+                        sessionId = dateKey,
                         dateKey = dateKey,
                         spotName = spotName.trim().take(60),
                         notes = notes.trim().take(300),
@@ -502,6 +528,164 @@ class SessionRepository(
         }
     }
 
+    fun enqueueModeSessionSave(
+        userId: String,
+        snapshot: ModeSessionSnapshot,
+        onResult: ((Result<Unit>) -> Unit)? = null
+    ) {
+        persistScope.launch {
+            val res = persistMutex.withLock {
+                upsertModeSession(userId, snapshot)
+            }
+            onResult?.invoke(res)
+        }
+    }
+
+    suspend fun upsertModeSession(
+        userId: String,
+        snapshot: ModeSessionSnapshot
+    ): Result<Unit> {
+        val safeSessionId = sanitizeId(snapshot.sessionId)
+        if (!DATE_REGEX.matches(snapshot.dateKey)) {
+            return Result.failure(IllegalArgumentException("Formato de data inválido (YYYY-MM-DD)."))
+        }
+
+        val cleanSpot = snapshot.spotName.trim().take(60)
+        val cleanNotes = snapshot.summaryNotes.trim().take(300)
+        val cleanHits = snapshot.totalHits.coerceIn(0L, 100000L)
+        val cleanMisses = snapshot.totalMisses.coerceIn(0L, 100000L)
+        val cleanEntries = snapshot.entries.filter { it.hits > 0 || it.misses > 0 }
+
+        if (isOffline(userId)) {
+            return try {
+                val now = System.currentTimeMillis()
+                val sessionEntity = LocalSessionEntity(
+                    sessionId = safeSessionId,
+                    dateKey = snapshot.dateKey,
+                    spotName = cleanSpot,
+                    notes = cleanNotes,
+                    totalHits = cleanHits,
+                    totalMisses = cleanMisses,
+                    updatedAtMillis = now
+                )
+                val entryEntities = cleanEntries.map { item ->
+                    val safeTrickId = sanitizeId(item.trick.id)
+                    LocalEntryEntity(
+                        sessionId = safeSessionId,
+                        trickId = safeTrickId,
+                        trickName = item.trick.name.trim().take(80),
+                        category = item.trick.category.firestoreKey,
+                        level = item.trick.level.toLong().coerceIn(1L, 5L),
+                        hits = item.hits.toLong().coerceIn(0L, 10000L),
+                        misses = item.misses.toLong().coerceIn(0L, 10000L),
+                        updatedAtMillis = now
+                    )
+                }
+                sessionDao.replaceModeSession(sessionEntity, entryEntities)
+                Result.success(Unit)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Result.failure(e)
+            }
+        }
+
+        var logPath = "users/$userId/sessions/$safeSessionId"
+        return try {
+            val uid = requireUserId()
+            check(uid == userId) { "Sessão alterada; operação cancelada." }
+
+            val sessionRef = db.collection("users").document(uid)
+                .collection("sessions").document(safeSessionId)
+            logPath = sessionRef.path
+
+            val sessionSnap = sessionRef.get().await()
+            val existingEntryIds = if (sessionSnap.exists()) {
+                sessionRef.collection("entries").get().await().documents.map { it.id }.toSet()
+            } else {
+                emptySet()
+            }
+
+            val batch = db.batch()
+            if (sessionSnap.exists()) {
+                batch.update(
+                    sessionRef,
+                    mapOf(
+                        "spotName" to cleanSpot,
+                        "notes" to cleanNotes,
+                        "totalHits" to cleanHits,
+                        "totalMisses" to cleanMisses,
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                )
+            } else {
+                batch.set(
+                    sessionRef,
+                    mapOf(
+                        "userId" to uid,
+                        "dateKey" to snapshot.dateKey,
+                        "spotName" to cleanSpot,
+                        "notes" to cleanNotes,
+                        "totalHits" to cleanHits,
+                        "totalMisses" to cleanMisses,
+                        "createdAt" to FieldValue.serverTimestamp(),
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                )
+            }
+
+            val targetIds = mutableSetOf<String>()
+            for (item in cleanEntries) {
+                val safeTrickId = sanitizeId(item.trick.id)
+                targetIds += safeTrickId
+                val entryRef = sessionRef.collection("entries").document(safeTrickId)
+                val hitsVal = item.hits.toLong().coerceIn(0L, 10000L)
+                val missesVal = item.misses.toLong().coerceIn(0L, 10000L)
+                if (safeTrickId in existingEntryIds) {
+                    batch.update(
+                        entryRef,
+                        mapOf(
+                            "trickName" to item.trick.name.trim().take(80),
+                            "category" to item.trick.category.firestoreKey,
+                            "level" to item.trick.level.toLong().coerceIn(1L, 5L),
+                            "hits" to hitsVal,
+                            "misses" to missesVal,
+                            "updatedAt" to FieldValue.serverTimestamp()
+                        )
+                    )
+                } else {
+                    batch.set(
+                        entryRef,
+                        mapOf(
+                            "userId" to uid,
+                            "sessionId" to safeSessionId,
+                            "trickId" to safeTrickId,
+                            "trickName" to item.trick.name.trim().take(80),
+                            "category" to item.trick.category.firestoreKey,
+                            "level" to item.trick.level.toLong().coerceIn(1L, 5L),
+                            "hits" to hitsVal,
+                            "misses" to missesVal,
+                            "createdAt" to FieldValue.serverTimestamp(),
+                            "updatedAt" to FieldValue.serverTimestamp()
+                        )
+                    )
+                }
+            }
+
+            for (removedId in (existingEntryIds - targetIds)) {
+                batch.delete(sessionRef.collection("entries").document(removedId))
+            }
+
+            batch.commit().await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.WRITE, logPath)
+            Result.failure(e)
+        }
+    }
+
     /**
      * Uploads locally saved offline Room sessions into the authenticated user's Firestore space
      * and clears local cache once synced so sessions aren't duplicated.
@@ -518,39 +702,52 @@ class SessionRepository(
 
             var syncedCount = 0
             for (localSession in localSessions) {
-                val entries = sessionDao.getEntriesOnce(localSession.dateKey)
-                if (entries.isNotEmpty()) {
-                    val inputs = entries.map { entry ->
-                        TrickLogInput(
-                            trick = SkateTrick(
-                                id = entry.trickId,
-                                name = entry.trickName,
-                                category = TrickCategory.fromFirestore(entry.category),
-                                level = entry.level.toInt().coerceIn(1, 5),
-                                points = 100,
-                                tip = ""
-                            ),
-                            hits = entry.hits.toInt().coerceAtLeast(0),
-                            misses = entry.misses.toInt().coerceAtLeast(0)
+                val entries = sessionDao.getEntriesOnce(localSession.sessionId)
+                val inputs = entries.map { entry ->
+                    TrickLogInput(
+                        trick = SkateTrick(
+                            id = entry.trickId,
+                            name = entry.trickName,
+                            category = TrickCategory.fromFirestore(entry.category),
+                            level = entry.level.toInt().coerceIn(1, 5),
+                            points = 100,
+                            tip = ""
+                        ),
+                        hits = entry.hits.toInt().coerceAtLeast(0),
+                        misses = entry.misses.toInt().coerceAtLeast(0)
+                    )
+                }
+
+                val res = if (localSession.sessionId != localSession.dateKey) {
+                    upsertModeSession(
+                        userId = uid,
+                        snapshot = ModeSessionSnapshot(
+                            sessionId = localSession.sessionId,
+                            dateKey = localSession.dateKey,
+                            spotName = localSession.spotName,
+                            summaryNotes = localSession.notes,
+                            totalHits = localSession.totalHits,
+                            totalMisses = localSession.totalMisses,
+                            entries = inputs
                         )
-                    }
-                    val res = recordTrickResults(
+                    )
+                } else if (inputs.isNotEmpty()) {
+                    recordTrickResults(
                         userId = uid,
                         dateKey = localSession.dateKey,
                         spotName = localSession.spotName,
                         notes = localSession.notes,
                         results = inputs
                     )
-                    if (res.isFailure) return Result.failure(res.exceptionOrNull()!!)
                 } else {
-                    val res = createEmptyOrUpdateSession(
+                    createEmptyOrUpdateSession(
                         userId = uid,
                         dateKey = localSession.dateKey,
                         spotName = localSession.spotName,
                         notes = localSession.notes
                     )
-                    if (res.isFailure) return Result.failure(res.exceptionOrNull()!!)
                 }
+                if (res.isFailure) return Result.failure(res.exceptionOrNull()!!)
                 syncedCount++
             }
             sessionDao.clearAllEntries()
@@ -566,9 +763,18 @@ class SessionRepository(
     companion object {
         const val OFFLINE_USER_ID = "__offline_local__"
         private val DATE_REGEX = Regex("^\\d{4}-\\d{2}-\\d{2}$")
+        private val sessionNonce = AtomicLong(0L)
 
         fun todayDateKey(): String {
             return SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+        }
+
+        fun newModeSessionId(modeSlug: String): String {
+            val cleanSlug = modeSlug.lowercase(Locale.US)
+                .replace(Regex("[^a-z0-9]"), "")
+                .take(16)
+                .ifBlank { "mode" }
+            return "${todayDateKey()}_${cleanSlug}_${System.currentTimeMillis()}_${sessionNonce.incrementAndGet()}"
         }
 
         fun sanitizeId(raw: String): String {

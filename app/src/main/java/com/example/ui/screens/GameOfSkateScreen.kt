@@ -28,7 +28,6 @@ import androidx.compose.material.icons.filled.Casino
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.Undo
 import androidx.compose.material3.Button
@@ -197,12 +196,15 @@ fun GameOfSkateScreen(
                             SkateLettersRow(
                                 playerName = "VOCÊ",
                                 lettersCount = uiState.playerLetters,
-                                accent = HazardYellow
+                                accent = HazardYellow,
+                                isActiveTurn = uiState.cpuTurnPhase == CpuTurnPhase.PLAYER_SET_CHOOSE
                             )
                             SkateLettersRow(
                                 playerName = "MÁQUINA (CPU)",
                                 lettersCount = uiState.cpuLetters,
-                                accent = ElectricCyan
+                                accent = ElectricCyan,
+                                isActiveTurn = uiState.cpuTurnPhase == CpuTurnPhase.PLAYER_DEFEND ||
+                                    uiState.cpuTurnPhase == CpuTurnPhase.CPU_SET_TRICK
                             )
                         }
                     }
@@ -214,9 +216,69 @@ fun GameOfSkateScreen(
                             onDefend = viewModel::onPlayerDefendResult,
                             onSetAttempt = viewModel::onPlayerAttemptSetTrick,
                             onRerollOptions = viewModel::rerollPlayerTrickOptions,
-                            onNewMatch = { viewModel.startNewCpuMatch() },
-                            onSaveSession = viewModel::saveCpuTricksToSession
+                            onNewMatch = { viewModel.startNewCpuMatch() }
                         )
+                    }
+
+                    // Embedded Session Summary (Vs. CPU)
+                    item {
+                        val hasActivity = uiState.activeCpuSessionId != null && uiState.loggedTricks.isNotEmpty()
+                        val executed = uiState.loggedTricks.values
+                            .filter { it.hits > 0 || it.misses > 0 }
+                            .sortedByDescending { it.hits + it.misses }
+
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            color = ConcreteDark,
+                            border = BorderStroke(1.5.dp, if (hasActivity) NeonLime else SteelBorder),
+                            shape = CutCornerShape(topStart = 12.dp, bottomEnd = 12.dp)
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "RESUMO DA SESSÃO • VS. MÁQUINA",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = if (hasActivity) NeonLime else MutedConcrete
+                                    )
+                                    ArcadeBadge(
+                                        text = if (hasActivity) {
+                                            uiState.cpuAutoSaveStatus?.uppercase() ?: "GRAVADO AUTO"
+                                        } else {
+                                            "AGUARDANDO 1º LANCE"
+                                        },
+                                        containerColor = if (hasActivity) NeonLime.copy(alpha = 0.2f) else ConcreteElevated,
+                                        contentColor = if (hasActivity) NeonLime else MutedConcrete
+                                    )
+                                }
+                                if (hasActivity) {
+                                    Text(
+                                        text = "Placar: Você (${GameOfSkateViewModel.formatLetters(uiState.playerLetters)}) x " +
+                                            "CPU (${GameOfSkateViewModel.formatLetters(uiState.cpuLetters)}) • " +
+                                            (uiState.winnerLabel ?: "Partida em andamento"),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = executed.joinToString(" • ") { "${it.trick.name}: ${it.hits}A/${it.misses}E" },
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = ElectricCyan
+                                    )
+                                } else {
+                                    Text(
+                                        text = "Ao executar sua primeira manobra contra a máquina, a partida e as manobras passam a ser gravadas automaticamente.",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MutedConcrete
+                                    )
+                                }
+                            }
+                        }
                     }
 
                     // History
@@ -360,11 +422,10 @@ private fun CpuTurnPanel(
     onDefend: (Boolean) -> Unit,
     onSetAttempt: (SkateTrick, Boolean) -> Unit,
     onRerollOptions: () -> Unit,
-    onNewMatch: () -> Unit,
-    onSaveSession: () -> Unit
+    onNewMatch: () -> Unit
 ) {
-    var pickedTrick by remember(uiState.playerTrickOptions) {
-        mutableStateOf(uiState.playerTrickOptions.firstOrNull())
+    var pickedTrick by remember(uiState.playerTrickOptions, uiState.playerSetTrick) {
+        mutableStateOf(uiState.playerSetTrick ?: uiState.playerTrickOptions.firstOrNull())
     }
 
     Surface(
@@ -380,11 +441,22 @@ private fun CpuTurnPanel(
             when (uiState.cpuTurnPhase) {
                 CpuTurnPhase.PLAYER_DEFEND -> {
                     val trick = uiState.activeTrick
-                    ArcadeBadge(
-                        text = "DEFENDA A MANOBRA (${uiState.defenseTriesLeft} TENTATIVA)",
-                        containerColor = SpecialOrange,
-                        contentColor = AsphaltBlack
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        ArcadeBadge(
+                            text = "DEFENDA (${uiState.defenseTriesLeft} TENT.)",
+                            containerColor = SpecialOrange,
+                            contentColor = AsphaltBlack
+                        )
+                        ArcadeBadge(
+                            text = "PARA PUXAR: ${uiState.playerDefendStreak}/2",
+                            containerColor = if (uiState.playerDefendStreak >= 1) NeonLime else ConcreteElevated,
+                            contentColor = if (uiState.playerDefendStreak >= 1) AsphaltBlack else MutedConcrete
+                        )
+                    }
                     Text(
                         text = trick?.name?.uppercase() ?: "MANOBRA",
                         style = MaterialTheme.typography.headlineLarge,
@@ -397,6 +469,15 @@ private fun CpuTurnPanel(
                             color = MutedConcrete
                         )
                     }
+                    Text(
+                        text = if (uiState.playerDefendStreak == 1) {
+                            "1/2 concluído! Acerte esta manobra da Máquina para passar a puxar."
+                        } else {
+                            "Acerte 2 manobras seguidas da Máquina para passar a puxar."
+                        },
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (uiState.playerDefendStreak == 1) NeonLime else ElectricCyan
+                    )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -461,20 +542,44 @@ private fun CpuTurnPanel(
                         }
                     }
 
+                    ArcadeBadge(
+                        text = "MESMA MANOBRA: ${uiState.playerConsecutiveHits}/2",
+                        containerColor = if (uiState.playerConsecutiveHits == 1) HazardYellow else ConcreteElevated,
+                        contentColor = if (uiState.playerConsecutiveHits == 1) AsphaltBlack else MutedConcrete
+                    )
+
+                    val lockedTrick = uiState.playerSetTrick
+                    val isMatchingLocked = uiState.playerConsecutiveHits == 1 &&
+                        lockedTrick != null &&
+                        pickedTrick?.id == lockedTrick.id
                     Text(
-                        text = "Escolha uma manobra para mandar na base:",
+                        text = when {
+                            isMatchingLocked && lockedTrick != null ->
+                                "1/2 em ${lockedTrick.name}! Acerte ${lockedTrick.name} de novo para dar 1 letra na Máquina."
+                            uiState.playerConsecutiveHits == 1 && lockedTrick != null ->
+                                "Você tem 1/2 em ${lockedTrick.name}. Trocar de manobra reinicia a sequência para 1/2."
+                            else ->
+                                "Escolha uma manobra e acerte 2x seguidas para a Máquina ganhar 1 letra (se errar, ela puxa)."
+                        },
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MutedConcrete
+                        color = when {
+                            isMatchingLocked -> NeonLime
+                            uiState.playerConsecutiveHits == 1 -> SpecialOrange
+                            else -> MutedConcrete
+                        }
                     )
 
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         uiState.playerTrickOptions.forEach { option ->
                             val selected = pickedTrick?.id == option.id
+                            val hasStreak = uiState.playerConsecutiveHits == 1 &&
+                                uiState.playerSetTrick?.id == option.id
                             Surface(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(CutCornerShape(6.dp))
-                                    .clickable { pickedTrick = option },
+                                    .clickable { pickedTrick = option }
+                                    .testTag("gos_set_option_${option.id}"),
                                 shape = CutCornerShape(6.dp),
                                 color = if (selected) HazardYellow.copy(alpha = 0.2f) else ConcreteElevated,
                                 border = BorderStroke(1.5.dp, if (selected) HazardYellow else SteelBorder)
@@ -490,9 +595,9 @@ private fun CpuTurnPanel(
                                         color = if (selected) HazardYellow else MaterialTheme.colorScheme.onSurface
                                     )
                                     Text(
-                                        text = "Nív. ${option.level}",
+                                        text = if (hasStreak) "1/2 • Nív. ${option.level}" else "Nív. ${option.level}",
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = MutedConcrete
+                                        color = if (hasStreak) NeonLime else MutedConcrete
                                     )
                                 }
                             }
@@ -501,21 +606,30 @@ private fun CpuTurnPanel(
 
                     val targetTrick = pickedTrick
                     if (targetTrick != null) {
+                        val hitLabel = if (isMatchingLocked) "MANDEI (2/2)!" else "MANDEI!"
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Button(
                                 onClick = { onSetAttempt(targetTrick, true) },
-                                modifier = Modifier.weight(1f).height(50.dp).minimumInteractiveComponentSize(),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(50.dp)
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("gos_set_hit"),
                                 shape = CutCornerShape(8.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = NeonLime, contentColor = AsphaltBlack)
                             ) {
-                                Text("MANDEI!", style = MaterialTheme.typography.labelLarge)
+                                Text(hitLabel, style = MaterialTheme.typography.labelLarge)
                             }
                             Button(
                                 onClick = { onSetAttempt(targetTrick, false) },
-                                modifier = Modifier.weight(1f).height(50.dp).minimumInteractiveComponentSize(),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(50.dp)
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("gos_set_miss"),
                                 shape = CutCornerShape(8.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = BailRed, contentColor = AsphaltBlack)
                             ) {
@@ -536,33 +650,15 @@ private fun CpuTurnPanel(
                         style = MaterialTheme.typography.headlineLarge,
                         color = MaterialTheme.colorScheme.onSurface
                     )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    Button(
+                        onClick = onNewMatch,
+                        modifier = Modifier.fillMaxWidth().height(50.dp).minimumInteractiveComponentSize(),
+                        shape = CutCornerShape(8.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = ElectricCyan, contentColor = AsphaltBlack)
                     ) {
-                        Button(
-                            onClick = onNewMatch,
-                            modifier = Modifier.weight(1f).height(50.dp).minimumInteractiveComponentSize(),
-                            shape = CutCornerShape(8.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = ElectricCyan, contentColor = AsphaltBlack)
-                        ) {
-                            Icon(Icons.Default.Refresh, contentDescription = null)
-                            Spacer(Modifier.width(6.dp))
-                            Text("REVANCHE", style = MaterialTheme.typography.labelLarge)
-                        }
-                        if (uiState.loggedTricks.isNotEmpty()) {
-                            Button(
-                                onClick = onSaveSession,
-                                enabled = !uiState.isSaving,
-                                modifier = Modifier.weight(1f).height(50.dp).minimumInteractiveComponentSize(),
-                                shape = CutCornerShape(8.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = NeonLime, contentColor = AsphaltBlack)
-                            ) {
-                                Icon(Icons.Default.Save, contentDescription = null)
-                                Spacer(Modifier.width(6.dp))
-                                Text("SALVAR", style = MaterialTheme.typography.labelLarge)
-                            }
-                        }
+                        Icon(Icons.Default.Refresh, contentDescription = null)
+                        Spacer(Modifier.width(6.dp))
+                        Text("REVANCHE (NOVA SESSÃO)", style = MaterialTheme.typography.labelLarge)
                     }
                 }
 
@@ -752,6 +848,56 @@ private fun FriendScoreboardSection(
                     border = BorderStroke(1.dp, HazardYellow)
                 ) {
                     Icon(Icons.Default.Casino, contentDescription = null, tint = HazardYellow)
+                }
+            }
+        }
+
+        // Embedded Session Summary (Vs. Friend)
+        val hasFriendActivity = uiState.activeFriendSessionId != null
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = ConcreteDark,
+            border = BorderStroke(1.5.dp, if (hasFriendActivity) NeonLime else SteelBorder),
+            shape = CutCornerShape(topStart = 12.dp, bottomEnd = 12.dp)
+        ) {
+            Column(
+                modifier = Modifier.padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "RESUMO DA SESSÃO • VS. AMIGO",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (hasFriendActivity) NeonLime else MutedConcrete
+                    )
+                    ArcadeBadge(
+                        text = if (hasFriendActivity) {
+                            uiState.friendAutoSaveStatus?.uppercase() ?: "GRAVADO AUTO"
+                        } else {
+                            "AGUARDANDO 1ª LETRA"
+                        },
+                        containerColor = if (hasFriendActivity) NeonLime.copy(alpha = 0.2f) else ConcreteElevated,
+                        contentColor = if (hasFriendActivity) NeonLime else MutedConcrete
+                    )
+                }
+                if (hasFriendActivity) {
+                    Text(
+                        text = "${uiState.friend1Name} (${GameOfSkateViewModel.formatLetters(uiState.friend1Letters)}) x " +
+                            "${uiState.friend2Name} (${GameOfSkateViewModel.formatLetters(uiState.friend2Letters)}) • " +
+                            (uiState.friendWinner?.let { "Campeão: $it" } ?: "Em andamento"),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                } else {
+                    Text(
+                        text = "Assim que você marcar a primeira letra no placar, o resumo do duelo é gravado automaticamente.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MutedConcrete
+                    )
                 }
             }
         }

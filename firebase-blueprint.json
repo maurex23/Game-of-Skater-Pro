@@ -74,7 +74,7 @@
         },
         "category": {
           "type": "string",
-          "enum": ["SOLO", "BORDA", "GRIND", "AEREO", "TRANSITION"],
+          "enum": ["SOLO", "BORDA", "GRIND", "AEREO", "TRANSITION", "FREESTYLE"],
           "description": "Trick category."
         },
         "level": {

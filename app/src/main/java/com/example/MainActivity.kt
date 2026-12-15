@@ -27,7 +27,6 @@ import com.example.data.repository.SessionRepository
 import com.example.ui.navigation.Routes
 import com.example.ui.screens.AuthScreen
 import com.example.ui.screens.GameOfSkateScreen
-import com.example.ui.screens.GyroTestScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.LineModeScreen
 import com.example.ui.screens.SessionsScreen
@@ -35,7 +34,6 @@ import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.TrainingScreen
 import com.example.ui.theme.SkateparkProTheme
 import com.example.ui.viewmodel.GameOfSkateViewModel
-import com.example.ui.viewmodel.GyroTestViewModel
 import com.example.ui.viewmodel.LineModeViewModel
 import com.example.ui.viewmodel.SessionsViewModel
 import com.example.ui.viewmodel.TrainingViewModel
@@ -153,62 +151,11 @@ private fun AuthenticatedSkateApp(
     val localSessionsCount by sharedRepository.observeLocalSessionCount()
         .collectAsStateWithLifecycle(initialValue = 0)
 
-    val trainingViewModel: TrainingViewModel = viewModel(
-        key = "${currentUserId}_training",
-        factory = viewModelFactory {
-            initializer {
-                val app = checkNotNull(this[APPLICATION_KEY])
-                val db = FirebaseFirestore.getInstance(app.getString(R.string.firestore_database_id))
-                val dao = SkateDatabase.getInstance(app).sessionDao()
-                TrainingViewModel(SessionRepository(db, dao), currentUserId)
-            }
-        }
-    )
-
-    val gameOfSkateViewModel: GameOfSkateViewModel = viewModel(
-        key = "${currentUserId}_gos",
-        factory = viewModelFactory {
-            initializer {
-                val app = checkNotNull(this[APPLICATION_KEY])
-                val db = FirebaseFirestore.getInstance(app.getString(R.string.firestore_database_id))
-                val dao = SkateDatabase.getInstance(app).sessionDao()
-                GameOfSkateViewModel(SessionRepository(db, dao), currentUserId)
-            }
-        }
-    )
-
-    val lineModeViewModel: LineModeViewModel = viewModel(
-        key = "${currentUserId}_line",
-        factory = viewModelFactory {
-            initializer {
-                val app = checkNotNull(this[APPLICATION_KEY])
-                val db = FirebaseFirestore.getInstance(app.getString(R.string.firestore_database_id))
-                val dao = SkateDatabase.getInstance(app).sessionDao()
-                LineModeViewModel(SessionRepository(db, dao), currentUserId)
-            }
-        }
-    )
-
     val sessionsViewModel: SessionsViewModel = viewModel(
         key = "${currentUserId}_sessions",
         factory = viewModelFactory {
             initializer {
-                val app = checkNotNull(this[APPLICATION_KEY])
-                val db = FirebaseFirestore.getInstance(app.getString(R.string.firestore_database_id))
-                val dao = SkateDatabase.getInstance(app).sessionDao()
-                SessionsViewModel(SessionRepository(db, dao), currentUserId)
-            }
-        }
-    )
-
-    val gyroTestViewModel: GyroTestViewModel = viewModel(
-        key = "${currentUserId}_gyro",
-        factory = viewModelFactory {
-            initializer {
-                val app = checkNotNull(this[APPLICATION_KEY])
-                val db = FirebaseFirestore.getInstance(app.getString(R.string.firestore_database_id))
-                val dao = SkateDatabase.getInstance(app).sessionDao()
-                GyroTestViewModel(SessionRepository(db, dao), currentUserId, app.applicationContext)
+                SessionsViewModel(sharedRepository, currentUserId)
             }
         }
     )
@@ -228,18 +175,43 @@ private fun AuthenticatedSkateApp(
             )
         }
         composable(Routes.TRAINING) {
+            val trainingViewModel: TrainingViewModel = viewModel(
+                key = "${currentUserId}_training",
+                factory = viewModelFactory {
+                    initializer {
+                        val app = checkNotNull(this[APPLICATION_KEY])
+                        TrainingViewModel(sharedRepository, currentUserId, app.applicationContext)
+                    }
+                }
+            )
             TrainingScreen(
                 viewModel = trainingViewModel,
                 onBack = { navController.popBackStack() }
             )
         }
         composable(Routes.GAME_OF_SKATE) {
+            val gameOfSkateViewModel: GameOfSkateViewModel = viewModel(
+                key = "${currentUserId}_gos",
+                factory = viewModelFactory {
+                    initializer {
+                        GameOfSkateViewModel(sharedRepository, currentUserId)
+                    }
+                }
+            )
             GameOfSkateScreen(
                 viewModel = gameOfSkateViewModel,
                 onBack = { navController.popBackStack() }
             )
         }
         composable(Routes.LINE_MODE) {
+            val lineModeViewModel: LineModeViewModel = viewModel(
+                key = "${currentUserId}_line",
+                factory = viewModelFactory {
+                    initializer {
+                        LineModeViewModel(sharedRepository, currentUserId)
+                    }
+                }
+            )
             LineModeScreen(
                 viewModel = lineModeViewModel,
                 onBack = { navController.popBackStack() }
@@ -248,12 +220,6 @@ private fun AuthenticatedSkateApp(
         composable(Routes.SESSIONS) {
             SessionsScreen(
                 viewModel = sessionsViewModel,
-                onBack = { navController.popBackStack() }
-            )
-        }
-        composable(Routes.GYRO_TEST) {
-            GyroTestScreen(
-                viewModel = gyroTestViewModel,
                 onBack = { navController.popBackStack() }
             )
         }

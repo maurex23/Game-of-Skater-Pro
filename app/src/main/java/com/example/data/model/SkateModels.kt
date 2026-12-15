@@ -15,7 +15,8 @@ enum class TrickCategory(
     BORDA("Borda", "BORDA", "BORDA"),
     GRIND("Grind", "GRIND", "GRIND"),
     AEREO("Aéreo", "AÉREO", "AEREO"),
-    TRANSITION("Transition", "TRANS", "TRANSITION");
+    TRANSITION("Transition", "TRANS", "TRANSITION"),
+    FREESTYLE("Freestyle", "FREE", "FREESTYLE");
 
     companion object {
         fun fromFirestore(raw: String?): TrickCategory {
@@ -47,7 +48,10 @@ data class SkateTrick(
     val category: TrickCategory,
     val level: Int,
     val points: Int,
-    val tip: String
+    val tip: String,
+    val base: String = "Regular",
+    val direction: String = "Neutra",
+    val modality: String = "Solo / Street"
 )
 
 data class TrickLogInput(

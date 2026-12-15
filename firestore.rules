@@ -58,7 +58,7 @@ service cloud.firestore {
              data.trickName is string &&
              data.trickName.size() >= 1 &&
              data.trickName.size() <= 80 &&
-             data.category in ['SOLO', 'BORDA', 'GRIND', 'AEREO', 'TRANSITION'] &&
+             data.category in ['SOLO', 'BORDA', 'GRIND', 'AEREO', 'TRANSITION', 'FREESTYLE'] &&
              data.level is int &&
              data.level >= 1 &&
              data.level <= 5 &&

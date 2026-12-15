@@ -17,6 +17,7 @@ val NeonLime = Color(0xFF39FF14)
 val BailRed = Color(0xFFFF3B30)
 val SpecialOrange = Color(0xFFFF7A00)
 val TrickPurple = Color(0xFFB84DFF)
+val FreestylePink = Color(0xFFFF4D94)
 
 val ChalkWhite = Color(0xFFF5F7FA)
 val MutedConcrete = Color(0xFF9BA5B8)

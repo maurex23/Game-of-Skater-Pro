@@ -1,0 +1,165 @@
+ID,Manobra,Categoria,Base,Direção,Modalidade,Nível,Descrição Breve
+MN-001,Ollie,Solo,Regular,Neutra,Solo / Street,1,"Salto básico com o skate sem usar as mãos, base de todas as manobras de solo."
+MN-002,Nollie,Solo,Nollie,Neutra,Solo / Street,2,Salto com o skate batendo o nose para frente na base natural.
+MN-003,Fakie Ollie,Solo,Fakie,Neutra,Solo / Street,1,Ollie executado andando para trás na mesma posição dos pés.
+MN-004,Switch Ollie,Solo,Switch,Neutra,Solo / Street,2,Ollie executado na base oposta à natural do skatista.
+MN-005,FS 180 Ollie,Solo,Regular,Frontside (FS),Solo / Street,2,Salto com rotação de 180 graus de corpo e skate virados de frente.
+MN-006,BS 180 Ollie,Solo,Regular,Backside (BS),Solo / Street,2,Salto com rotação de 180 graus de corpo e skate de costas para o obstáculo.
+MN-007,Half-Cab (FS 180 Fakie),Solo,Fakie,Frontside (FS),Solo / Street,2,Rotação de 180 graus partindo de fakie virando de frente.
+MN-008,Cab / Full Cab (BS 360 Fakie),Solo,Fakie,Backside (BS),Solo / Street,4,Giro completo de 360 graus partindo de fakie de costas.
+MN-009,Switch FS 180,Solo,Switch,Frontside (FS),Solo / Street,3,Giro de 180 graus de frente executado na base invertida.
+MN-010,Switch BS 180,Solo,Switch,Backside (BS),Solo / Street,3,Giro de 180 graus de costas executado na base invertida.
+MN-011,Nollie FS 180,Solo,Nollie,Frontside (FS),Solo / Street,3,Rotação de 180 graus virando de frente batendo com o nose.
+MN-012,Nollie BS 180,Solo,Nollie,Backside (BS),Solo / Street,3,Rotação de 180 graus virando de costas batendo com o nose.
+MN-013,Pop Shuvit,Solo,Regular,Backside (BS),Solo / Street,1,Giro horizontal do skate em 180 graus sem giro do corpo do skatista.
+MN-014,FS Pop Shuvit,Solo,Regular,Frontside (FS),Solo / Street,2,Giro horizontal do skate de 180 graus para frente sem rodar o corpo.
+MN-015,360 Pop Shuvit,Solo,Regular,Backside (BS),Solo / Street,3,Giro completo do shape em 360 graus no plano horizontal.
+MN-016,Nollie Pop Shuvit,Solo,Nollie,Backside (BS),Solo / Street,2,Giro de 180 graus do shape impulsionado pelo nose.
+MN-017,Fakie Pop Shuvit,Solo,Fakie,Backside (BS),Solo / Street,1,Giro horizontal do shape partindo da base de fakie.
+MN-018,Switch Pop Shuvit,Solo,Switch,Backside (BS),Solo / Street,3,Giro horizontal de 180 graus realizado na base switch.
+MN-019,Kickflip,Solo,Regular,Neutra,Solo / Street,2,O skate gira 360 graus em torno do seu eixo longitudinal chutado com a ponta dos dedos.
+MN-020,Fakie Kickflip,Solo,Fakie,Neutra,Solo / Street,3,Kickflip realizado em movimento para trás na base natural.
+MN-021,Nollie Kickflip,Solo,Nollie,Neutra,Solo / Street,4,"Kickflip batido no nose com o pé da frente, exigindo coordenação avançada."
+MN-022,Switch Kickflip,Solo,Switch,Neutra,Solo / Street,4,Kickflip executado inteiramente na base oposta à natural.
+MN-023,Heelflip,Solo,Regular,Neutra,Solo / Street,3,Giro do skate no sentido oposto ao kickflip chutado com o calcanhar.
+MN-024,Fakie Heelflip,Solo,Fakie,Neutra,Solo / Street,3,Giro de calcanhar partindo em direção para trás na base fakie.
+MN-025,Nollie Heelflip,Solo,Nollie,Neutra,Solo / Street,4,Heelflip batido e lançado a partir do nose do shape.
+MN-026,Switch Heelflip,Solo,Switch,Neutra,Solo / Street,4,Giro de calcanhar complexo executado na base switch.
+MN-027,Varial Kickflip,Solo,Regular,Backside (BS),Solo / Street,3,Combinação simultânea de um Pop Shuvit com um Kickflip.
+MN-028,Varial Heelflip,Solo,Regular,Frontside (FS),Solo / Street,3,Combinação simultânea de um FS Pop Shuvit com um Heelflip.
+MN-029,360 Flip (Tre Flip),Solo,Regular,Backside (BS),Solo / Street,4,Giro clássico combinando 360 Shuvit e Kickflip em movimento fluido.
+MN-030,Switch 360 Flip,Solo,Switch,Backside (BS),Solo / Street,5,"Tre flip realizado na base switch, exigência técnica máxima no street."
+MN-031,Laser Flip,Solo,Regular,Frontside (FS),Solo / Street,5,Combinação de 360 FS Pop Shuvit com Heelflip em alta rotação.
+MN-032,Hardflip,Solo,Regular,Frontside (FS),Solo / Street,4,Combinação de FS Shuvit vertical com Kickflip passando por entre as pernas.
+MN-033,Inward Heelflip,Solo,Regular,Backside (BS),Solo / Street,4,Combinação de BS Pop Shuvit com Heelflip passando por baixo do corpo.
+MN-034,Double Kickflip,Solo,Regular,Neutra,Solo / Street,4,Kickflip com duas rotações completas de 360 graus antes do pouso.
+MN-035,Bigspin,Solo,Regular,Backside (BS),Solo / Street,3,O skate gira 360 graus enquanto o corpo do skatista roda 180 graus.
+MN-036,Manual,Solo,Regular,Neutra,Solo / Street,1,Equilíbrio em linha reta apenas sobre as duas rodas traseiras do skate.
+MN-037,Nose Manual,Solo,Regular,Neutra,Solo / Street,2,Equilíbrio em movimento mantendo apenas as duas rodas dianteiras no chão.
+MN-038,FS 50-50 Grind,Grind,Regular,Frontside (FS),Street / Park,2,Deslize equilibrado com ambos os trucks travados paralelamente sobre o corrimão de frente.
+MN-039,BS 50-50 Grind,Grind,Regular,Backside (BS),Street / Park,2,Deslize com ambos os trucks travados sobre o obstáculo abordado de costas.
+MN-040,Switch FS 50-50 Grind,Grind,Switch,Frontside (FS),Street / Park,3,50-50 deslizado com ambos os trucks abordando na base switch.
+MN-041,Nollie BS 50-50 Grind,Grind,Nollie,Backside (BS),Street / Park,3,Entrada em 50-50 batendo de nollie de costas para o cano.
+MN-042,FS 5-0 Grind,Grind,Regular,Frontside (FS),Street / Park,3,Deslize apoiado exclusivamente no truck traseiro mantendo o nose elevado.
+MN-043,BS 5-0 Grind,Grind,Regular,Backside (BS),Street / Park,3,Deslize no truck de trás com abordagem de costas ao obstáculo.
+MN-044,Fakie FS 5-0 Grind,Grind,Fakie,Frontside (FS),Street / Park,3,Entrada de costas andando para trás encaixando o truck traseiro.
+MN-045,Switch BS 5-0 Grind,Grind,Switch,Backside (BS),Street / Park,4,Deslize no truck de trás executado inteiramente na base invertida.
+MN-046,FS Nosegrind,Grind,Regular,Frontside (FS),Street / Park,3,Deslize apoiando apenas no truck dianteiro mantendo o tail no ar.
+MN-047,BS Nosegrind,Grind,Regular,Backside (BS),Street / Park,3,Deslize no truck dianteiro abordando o obstáculo de costas.
+MN-048,Switch FS Nosegrind,Grind,Switch,Frontside (FS),Street / Park,4,Deslize frontal com truck dianteiro partindo na base switch.
+MN-049,FS Crooked Grind,Grind,Regular,Frontside (FS),Street / Park,3,Deslize com o truck dianteiro travado e o shape inclinado para o lado do obstáculo.
+MN-050,BS Crooked Grind,Grind,Regular,Backside (BS),Street / Park,3,Deslize angulado no truck dianteiro travado de costas para a borda ou corrimão.
+MN-051,Nollie FS Crooked Grind,Grind,Nollie,Frontside (FS),Street / Park,4,Entrada em crooked grind impulsionada por batida de nollie.
+MN-052,Switch BS Crooked Grind,Grind,Switch,Backside (BS),Street / Park,5,Crooked grind complexo executado na base oposta com travamento técnico.
+MN-053,FS Overcrook,Grind,Regular,Frontside (FS),Street / Park,4,Truck dianteiro travado com o shape inclinado e cruzado por cima do obstáculo.
+MN-054,BS Overcrook,Grind,Regular,Backside (BS),Street / Park,4,Truck dianteiro inclinado com o shape ultrapassando a quina do corrimão.
+MN-055,FS Smith Grind,Grind,Regular,Frontside (FS),Street / Park,3,Deslize no truck de trás com o truck dianteiro apontando para baixo da quina.
+MN-056,BS Smith Grind,Grind,Regular,Backside (BS),Street / Park,4,Smith grind clássico e estiloso com abordagem de costas exigindo precisão.
+MN-057,Switch BS Smith Grind,Grind,Switch,Backside (BS),Street / Park,5,Smith grind deslizado de costas partindo na base switch.
+MN-058,FS Feeble Grind,Grind,Regular,Frontside (FS),Street / Park,3,Deslize no truck traseiro com o truck dianteiro caindo sobre o obstáculo.
+MN-059,BS Feeble Grind,Grind,Regular,Backside (BS),Street / Park,4,Deslize no truck traseiro cruzando o shape sobre o corrimão abordado de costas.
+MN-060,FS Salad Grind,Grind,Regular,Frontside (FS),Street / Park,4,Variação de 5-0 com o shape torcido na direção oposta ao smith grind.
+MN-061,BS Suski Grind,Grind,Regular,Backside (BS),Street / Park,4,Variação de 5-0 com o truck dianteiro apontando para fora do obstáculo.
+MN-062,FS Losi Grind,Grind,Regular,Frontside (FS),Street / Park,4,Deslize com o truck dianteiro no obstáculo e a traseira pendurada para fora.
+MN-063,Switch FS Feeble Grind,Grind,Switch,Frontside (FS),Street / Park,5,Feeble grind avançado executado com entrada e equilíbrio em switch.
+MN-064,FS Boardslide,Borda,Regular,Frontside (FS),Street / Park,1,Deslize com o meio da tábua sobre a borda ou cano abordado de costas virando de frente.
+MN-065,BS Boardslide,Borda,Regular,Backside (BS),Street / Park,2,Deslize deslizando o meio do shape virado de costas para a direção de movimento.
+MN-066,Fakie FS Boardslide,Borda,Fakie,Frontside (FS),Street / Park,2,Deslize com o meio do shape entrando em movimento de fakie.
+MN-067,Switch BS Boardslide,Borda,Switch,Backside (BS),Street / Park,3,Boardslide com entrada na base oposta cruzando o shape no corrimão.
+MN-068,FS Lipslide,Borda,Regular,Frontside (FS),Street / Park,3,O truck traseiro passa por cima do obstáculo deslizando o centro do shape.
+MN-069,BS Lipslide,Borda,Regular,Backside (BS),Street / Park,3,O truck traseiro cruza o obstáculo de costas travando o centro da tábua.
+MN-070,Switch FS Lipslide,Borda,Switch,Frontside (FS),Street / Park,4,Lipslide com cruzamento do truck traseiro realizado na base switch.
+MN-071,FS Noseslide,Borda,Regular,Frontside (FS),Solo / Street,2,Deslize reto apoiando exclusivamente a parte inferior do nose na borda.
+MN-072,BS Noseslide,Borda,Regular,Backside (BS),Solo / Street,2,Deslize com o nose apoiado na quina com abordagem de costas.
+MN-073,Switch FS Noseslide,Borda,Switch,Frontside (FS),Solo / Street,3,Deslize de nose com aproximação frontal partindo na base switch.
+MN-074,Nollie BS Noseslide,Borda,Nollie,Backside (BS),Solo / Street,3,Entrada de nollie encaixando o nose com precisão na borda.
+MN-075,FS Tailslide,Borda,Regular,Frontside (FS),Solo / Street,3,Deslize apoiando a parte inferior do tail na borda virado de frente.
+MN-076,BS Tailslide,Borda,Regular,Backside (BS),Solo / Street,3,"Deslize apoiando o tail na borda com abordagem de costas, manobra de referência técnica."
+MN-077,Switch BS Tailslide,Borda,Switch,Backside (BS),Solo / Street,5,"Tailslide de costas executado na base switch, de alto grau de dificuldade."
+MN-078,Fakie FS Tailslide,Borda,Fakie,Frontside (FS),Solo / Street,3,Entrada em tailslide andando de fakie com encaixe firme no tail.
+MN-079,FS Bluntslide,Borda,Regular,Frontside (FS),Street / Park,4,O tail desliza sobre a quina enquanto as rodas traseiras sobem no obstáculo.
+MN-080,BS Bluntslide,Borda,Regular,Backside (BS),Street / Park,4,Deslize vertical no tail com as rodas em cima do obstáculo abordado de costas.
+MN-081,Switch BS Bluntslide,Borda,Switch,Backside (BS),Street / Park,5,"Bluntslide de costas executado na base invertida, extrema precisão exigida."
+MN-082,FS Noseblunt Slide,Borda,Regular,Frontside (FS),Street / Park,4,O nose desliza na borda com as rodas dianteiras apoiadas no topo.
+MN-083,BS Noseblunt Slide,Borda,Regular,Backside (BS),Street / Park,5,Encaixe de noseblunt de costas exigindo passar as rodas dianteiras sobre a borda.
+MN-084,Darkslide,Borda,Regular,Neutra,Solo / Street,5,Deslize executado com o skate invertido (lixa para baixo) sobre a borda.
+MN-085,Switch Darkslide,Borda,Switch,Neutra,Solo / Street,5,Darkslide de lixa no corrimão iniciado na base oposta à natural.
+MN-086,Nollie FS Tailslide,Borda,Nollie,Frontside (FS),Solo / Street,4,Entrada de nollie girando 180 para encaixar o tail com firmeza na borda.
+MN-087,Frontside Air,Aereo,Regular,Frontside (FS),Park / Vert,2,Voo saindo da transição projetando o corpo e skate virados de frente.
+MN-088,Backside Air,Aereo,Regular,Backside (BS),Park / Vert,2,Voo clássico na transição segurando o shape virado de costas.
+MN-089,Indy Air,Aereo,Regular,Backside (BS),Park / Vert,2,Aéreo segurando a borda do shape entre os pés com a mão de trás.
+MN-090,Melon Grab,Aereo,Regular,Backside (BS),Park / Vert,3,Pegada com a mão da frente na borda do calcanhar por trás da perna dianteira.
+MN-091,Mute Grab,Aereo,Regular,Frontside (FS),Park / Vert,3,Pegada com a mão da frente na borda dos dedos entre os pés.
+MN-092,Stalefish,Aereo,Regular,Backside (BS),Park / Vert,3,Pegada com a mão de trás na borda do calcanhar passando por trás da perna traseira.
+MN-093,Method Air,Aereo,Regular,Backside (BS),Park / Vert,3,Pegada de melon arqueando as costas e esticando o corpo no ar em arco estilizado.
+MN-094,Lien Air,Aereo,Regular,Frontside (FS),Park / Vert,3,Frontside air segurando o nose com a mão da frente e projetando o corpo.
+MN-095,Nosegrab,Aereo,Regular,Neutra,Park / Vert,2,Agarrada com a mão dianteira na ponta do nose durante a trajetória aérea.
+MN-096,Tailgrab,Aereo,Regular,Neutra,Park / Vert,2,Agarrada com a mão traseira na ponta do tail durante o salto aéreo.
+MN-097,Madonna,Aereo,Regular,Frontside (FS),Park / Vert,4,Agarrada de tailgrab retirando o pé dianteiro e chutando-o para baixo no ar.
+MN-098,Judo Air,Aereo,Regular,Backside (BS),Park / Vert,4,Agarrada de backside chutando o pé dianteiro esticado para frente no ar.
+MN-099,540 Air (McTwist),Aereo,Regular,Backside (BS),Vert,5,Giro aéreo de 540 graus com mortal invertido executado no half-pipe.
+MN-100,Backside 540,Aereo,Regular,Backside (BS),Vert,5,Giro completo de uma volta e meia no ar sem inverter o eixo do corpo.
+MN-101,720 Air,Aereo,Regular,Backside (BS),Vert,5,Duas voltas completas (720 graus) no ar em transição vertical antes da aterrissagem.
+MN-102,900 Air,Aereo,Regular,Backside (BS),Vert,5,"Duas rotações e meia no ar (900 graus), manobra histórica de Tony Hawk."
+MN-103,Christ Air,Aereo,Regular,Neutra,Vert,5,Manobra aérea segurando o shape com uma mão e abrindo os braços em cruz.
+MN-104,Fakie Indy Air,Aereo,Fakie,Backside (BS),Park / Vert,3,Indy grab decolando na base de fakie e retornando para a parede.
+MN-105,Switch Frontside Air,Aereo,Switch,Frontside (FS),Park / Vert,4,Frontside air executado partindo e voando na base invertida.
+MN-106,Drop In,Transição,Regular,Neutra,Park / Vert,1,Entrada na rampa a partir do coping inclinando o peso do corpo para dentro da curva.
+MN-107,Rock to Fakie,Transição,Regular,Neutra,Street / Park,1,Apoio do centro do shape sobre o coping retornando descendo de costas de fakie.
+MN-108,Rock 'n' Roll,Transição,Regular,Frontside (FS),Street / Park,2,Apoio do shape no coping seguido de giro de 180 graus para retornar de frente.
+MN-109,Axle Stall,Transição,Regular,Backside (BS),Street / Park,2,Parada no coping com ambos os trucks travados como um 50-50 estático.
+MN-110,FS Axle Stall,Transição,Regular,Frontside (FS),Street / Park,2,Encaixe estático com ambos os trucks no coping virando de frente.
+MN-111,Disaster,Transição,Regular,Backside (BS),Street / Park,3,Giro de 180 graus na subida batendo o centro do shape no coping antes de retornar.
+MN-112,Tail Stall,Transição,Regular,Neutra,Street / Park,2,Parada firme equilibrada apoiando exclusivamente o tail sobre o coping.
+MN-113,Nose Stall,Transição,Regular,Neutra,Street / Park,2,Parada equilibrando no nose sobre a quina da rampa antes de retornar.
+MN-114,Pivot Fakie,Transição,Regular,Frontside (FS),Street / Park,2,Giro de 180 no truck traseiro sobre o coping retornando de fakie.
+MN-115,Blunt to Fakie,Transição,Regular,Neutra,Street / Park,4,O tail trava no coping com as rodas por cima da borda descendo de fakie.
+MN-116,Invert / Handplant,Transição,Regular,Backside (BS),Vert,4,Plantar uma mão no coping enquanto o corpo e skate ficam de cabeça para baixo.
+MN-117,Eggplant,Transição,Regular,Frontside (FS),Vert,4,Handplant apoiando a mão dianteira no coping com rotação de corpo virado de frente.
+MN-118,Miller Flip,Transição,Regular,Frontside (FS),Vert,4,Handplant com giro de 360 graus do corpo apoiando a mão no coping.
+MN-119,Sweeper,Transição,Regular,Backside (BS),Park / Vert,3,Retirar o pé traseiro plantando-o no coping enquanto segura o tail com a mão.
+MN-120,Feeble to Fakie,Transição,Regular,Backside (BS),Street / Park,3,Encaixe de feeble no coping retornando para a transição na base de fakie.
+MN-121,Smith Stall,Transição,Regular,Backside (BS),Street / Park,3,Encaixe estático na posição de smith grind travado no coping da rampa.
+MN-122,Fakie Rock to Fakie,Transição,Fakie,Neutra,Street / Park,2,Subida de fakie apoiando o centro da tábua e descendo para frente.
+MN-123,Switch Axle Stall,Transição,Switch,Backside (BS),Street / Park,3,Encaixe de dois trucks no coping executado na base switch.
+MN-124,BS Disaster FS Revert,Transição,Regular,Backside (BS),Street / Park,4,Disaster travado no coping saindo com revert rápido na descida da rampa.
+MN-125,Sad Plant,Transição,Regular,Backside (BS),Vert,5,Invert clássico com a perna dianteira completamente estendida no ponto mais alto.
+MN-126,Casper,Freestyle,Regular,Neutra,Freestyle,2,Equilíbrio com o skate invertido apoiando o pé de trás embaixo do tail e o da frente em cima.
+MN-127,Half-Cab Casper,Freestyle,Fakie,Frontside (FS),Freestyle,3,Rotação de 180 graus de fakie entrando diretamente na posição de equilíbrio casper.
+MN-128,Primo / Railstand,Freestyle,Regular,Neutra,Freestyle,2,Equilíbrio em pé sobre a borda lateral das rodas e lateral do shape.
+MN-129,Pogo,Freestyle,Regular,Neutra,Freestyle,3,Pular consecutivamente com o skate na vertical apoiado no tail segurando pelo truck.
+MN-130,Spacewalk,Freestyle,Regular,Neutra,Freestyle,2,Avançar em solo plano balançando o nose de um lado para o outro sobre as rodas traseiras.
+MN-131,Walk the Dog,Freestyle,Regular,Neutra,Freestyle,2,Caminhada fluida girando o skate 180 graus sucessivas vezes com passos rápidos.
+MN-132,Coconut Wheelie,Freestyle,Regular,Neutra,Freestyle,4,Deslizar em equilíbrio sobre as duas rodas laterais enquanto o shape fica na vertical.
+MN-133,Truckstand,Freestyle,Regular,Neutra,Freestyle,3,Ficar em pé sobre o truck dianteiro com o skate apoiado verticalmente no solo.
+MN-134,Handstand Flip,Freestyle,Regular,Neutra,Freestyle,5,Parada de mãos sobre o skate em movimento chutando o shape para girar um flip.
+MN-135,Anti-Casper,Freestyle,Regular,Neutra,Freestyle,4,Variação invertida do casper apoiando a ponta no nose com as pernas cruzadas.
+MN-136,Switch Railstand,Freestyle,Switch,Neutra,Freestyle,3,Subida na lateral do skate (primo) executada partindo da base switch.
+MN-137,Fakie Casper Flip,Freestyle,Fakie,Neutra,Freestyle,4,Giro de casper com flip saindo e retornando na base de fakie.
+MN-138,360 Fingerflip,Freestyle,Regular,Neutra,Freestyle,3,Salto impulsionado com a mão puxando e girando o shape 360 graus no solo.
+MN-139,Impossible,Solo,Regular,Neutra,Solo / Street,4,"Giro de 360 graus do skate em torno do seu eixo vertical, com o shape passando por baixo dos pés."
+MN-140,FS Impossible,Solo,Regular,Frontside (FS),Solo / Street,4,Variação do impossible com a rotação conduzida para o lado frontal do corpo.
+MN-141,Nollie Varial Kickflip,Solo,Nollie,Backside (BS),Solo / Street,4,"Varial kickflip iniciado com batida de nollie, combinando pop de costas e flip."
+MN-142,Pressure Flip,Solo,Regular,Neutra,Solo / Street,5,"Flip feito sem impulso, usando apenas a pressão do pé de trás no tail para girar o shape."
+MN-143,Nollie FS 5-0 Grind,Grind,Nollie,Frontside (FS),Street / Park,4,"5-0 com entrada em nollie, batendo o nose antes de encaixar o truck traseiro no obstáculo."
+MN-144,Switch FS 5-0 Grind,Grind,Switch,Frontside (FS),Street / Park,4,"5-0 frontal executado na base switch, com o truck traseiro encaixado na quina."
+MN-145,Fakie BS 50-50 Grind,Grind,Fakie,Backside (BS),Street / Park,3,"50-50 de costas partindo de fakie, com os dois trucks travados sobre o corrimão."
+MN-146,Nollie BS Smith Grind,Grind,Nollie,Backside (BS),Street / Park,4,Smith grind de costas com entrada em nollie e encaixe do truck traseiro na quina.
+MN-147,Switch FS Crooked Grind,Grind,Switch,Frontside (FS),Street / Park,5,"Crooked grind frontal na base switch, com o shape inclinado e o truck dianteiro travado."
+MN-148,Nollie FS Lipslide,Borda,Nollie,Frontside (FS),Street / Park,4,"Lipslide com entrada em nollie, deslizando o centro do shape sobre a borda de frente."
+MN-149,Nollie BS Tailslide,Borda,Nollie,Backside (BS),Solo / Street,4,"Tailslide de costas com entrada em nollie, encaixando o tail na borda."
+MN-150,Fakie BS Boardslide,Borda,Fakie,Backside (BS),Street / Park,3,"Boardslide de costas entrando em movimento de fakie, com o meio da tábua sobre a borda."
+MN-151,Nollie FS Bluntslide,Borda,Nollie,Frontside (FS),Street / Park,5,"Bluntslide com entrada em nollie, batendo o nose antes de encaixar o tail na quina."
+MN-152,Switch BS Noseslide,Borda,Switch,Backside (BS),Solo / Street,4,"Noseslide de costas na base switch, apoiando a parte inferior do nose na borda."
+MN-153,FS Disaster,Transição,Regular,Frontside (FS),Street / Park,3,"Giro de 180 graus na subida batendo o centro do shape no coping, com abordagem de frente."
+MN-154,Fakie Axle Stall,Transição,Fakie,Neutra,Street / Park,2,"Parada com os dois trucks travados no coping, partindo da base de fakie."
+MN-155,Carve,Transição,Regular,Neutra,Park / Vert,1,Curva lateral na transição apoiando as rodas sobre a superfície da rampa.
+MN-156,Wallride,Transição,Regular,Neutra,Park / Vert,2,Subida pela parede vertical da transição com as rodas apoiadas até a curva.
+MN-157,Airwalk,Aereo,Regular,Neutra,Park / Vert,3,"Salto com as pernas abertas e o skate afastado do corpo, sem pegada."
+MN-158,Crail Grab,Aereo,Regular,Neutra,Park / Vert,2,"Agarrada na borda do nose com a mão da frente durante o voo, com as pernas dobradas."
+MN-159,FS 180 Air,Aereo,Regular,Frontside (FS),Park / Vert,2,"Voo saindo da transição com rotação de 180 graus, virando de frente para a rampa."
+MN-160,Rocket Air,Aereo,Regular,Backside (BS),Park / Vert,4,Backside air com o corpo esticado e uma das mãos segurando a borda do shape.
+MN-161,Nollie Frontside Air,Aereo,Nollie,Frontside (FS),Park / Vert,4,"Frontside air com entrada em nollie, batendo o nose antes de decolar da transição."
+MN-162,Switch Casper,Freestyle,Switch,Neutra,Freestyle,3,"Casper executado na base switch, com o skate invertido apoiado pelo tail."
+MN-163,Nollie Casper,Freestyle,Nollie,Neutra,Freestyle,3,"Casper com entrada em nollie, batendo o nose para subir ao equilíbrio invertido."
+MN-164,Fingerflip,Freestyle,Regular,Neutra,Freestyle,2,"Giro de 180 graus do skate impulsionado pelos dedos, sem salto."

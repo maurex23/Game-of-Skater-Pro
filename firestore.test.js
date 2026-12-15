@@ -211,3 +211,49 @@ test("Cross-user isolation: Bob cannot read, write, or delete Alice's sessions o
     bobDb.collection("users").doc(ALICE_UID).collection("sessions").doc("2026-12-02").delete()
   );
 });
+
+test("Allows multiple mode-scoped sessions on the same dateKey and zero-entry Friend summaries", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const now = new Date(Date.now() - 2000);
+
+  const treinoRef = aliceDb.collection("users").doc(ALICE_UID).collection("sessions").doc("2026-12-15_treino_1734282590_1");
+  const friendRef = aliceDb.collection("users").doc(ALICE_UID).collection("sessions").doc("2026-12-15_gos_amigo_1734282595_2");
+
+  const batch = aliceDb.batch();
+  batch.set(treinoRef, {
+    userId: ALICE_UID,
+    dateKey: "2026-12-15",
+    spotName: "Modo Treino (N1,N2)",
+    notes: "Modo: Treino de Manobras • N1,N2 • Combo máx: 2x • Ollie (2A/0E)",
+    totalHits: 2,
+    totalMisses: 0,
+    createdAt: now,
+    updatedAt: now,
+  });
+  batch.set(treinoRef.collection("entries").doc("mn_126"), {
+    userId: ALICE_UID,
+    sessionId: "2026-12-15_treino_1734282590_1",
+    trickId: "mn_126",
+    trickName: "Casper",
+    category: "FREESTYLE",
+    level: 2,
+    hits: 2,
+    misses: 0,
+    createdAt: now,
+    updatedAt: now,
+  });
+  batch.set(friendRef, {
+    userId: ALICE_UID,
+    dateKey: "2026-12-15",
+    spotName: "Game of S.K.A.T.E. • Vs. Amigo",
+    notes: "Modo: Game of S.K.A.T.E. vs Amigo • Jogador 1 (SK) x Jogador 2 (S) • Em andamento",
+    totalHits: 0,
+    totalMisses: 3,
+    createdAt: now,
+    updatedAt: now,
+  });
+
+  await assertSucceeds(batch.commit());
+  await assertSucceeds(aliceDb.collection("users").doc(ALICE_UID).collection("sessions").orderBy("dateKey", "desc").get());
+});
+

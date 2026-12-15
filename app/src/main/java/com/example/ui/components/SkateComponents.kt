@@ -1,5 +1,7 @@
 package com.example.ui.components
 
+import androidx.annotation.DrawableRes
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -7,12 +9,20 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -45,7 +55,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -55,7 +64,10 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -66,6 +78,7 @@ import com.example.ui.theme.BailRed
 import com.example.ui.theme.ConcreteDark
 import com.example.ui.theme.ConcreteElevated
 import com.example.ui.theme.ElectricCyan
+import com.example.ui.theme.FreestylePink
 import com.example.ui.theme.GripTapeSurface
 import com.example.ui.theme.HazardYellow
 import com.example.ui.theme.MutedConcrete
@@ -187,6 +200,7 @@ fun categoryColor(category: TrickCategory): Color = when (category) {
     TrickCategory.GRIND -> SpecialOrange
     TrickCategory.AEREO -> TrickPurple
     TrickCategory.TRANSITION -> NeonLime
+    TrickCategory.FREESTYLE -> FreestylePink
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -298,14 +312,18 @@ fun LevelSelectorRow(
 
 /**
  * Interactive animated skateboard stage synced to mode selection.
- * As the user swipes/taps modes, the skateboard performs a spring-physics pop, flip, and grind!
+ * Displays a mode-specific illustration with kinetic motion and a live THPS rail indicator.
  */
 @Composable
 fun SkateModeAnimatedStage(
     selectedIndex: Int,
-    pageOffsetFraction: Float,
+    @DrawableRes imageResId: Int,
     accentColor: Color,
     modeTag: String,
+    modeTitle: String,
+    modeDetails: String,
+    totalModes: Int = 4,
+    onStageClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val trickBounce = remember { Animatable(0f) }
@@ -325,19 +343,28 @@ fun SkateModeAnimatedStage(
     LaunchedEffect(selectedIndex) {
         trickSpin.animateTo(
             targetValue = 360f,
-            animationSpec = tween(durationMillis = 560, easing = FastOutSlowInEasing)
+            animationSpec = tween(durationMillis = 520, easing = FastOutSlowInEasing)
         )
     }
 
-    val infiniteTransition = rememberInfiniteTransition(label = "skateLoop")
-    val sparkPhase by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1400, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
+    val animatedBoardIdx by animateFloatAsState(
+        targetValue = selectedIndex.toFloat(),
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMediumLow
         ),
-        label = "spark"
+        label = "boardIdx"
+    )
+
+    val infiniteTransition = rememberInfiniteTransition(label = "skateLoop")
+    val kenBurnsScale by infiniteTransition.animateFloat(
+        initialValue = 1.02f,
+        targetValue = 1.09f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(4200, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "kenBurns"
     )
     val wheelSpin by infiniteTransition.animateFloat(
         initialValue = 0f,
@@ -349,177 +376,72 @@ fun SkateModeAnimatedStage(
         label = "wheel"
     )
 
+    val cardShape = CutCornerShape(topStart = 16.dp, bottomEnd = 16.dp)
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(172.dp)
-            .clip(CutCornerShape(topStart = 16.dp, bottomEnd = 16.dp))
-            .background(
-                Brush.verticalGradient(
-                    listOf(ConcreteDark, ConcreteElevated, AsphaltBlack)
-                )
-            )
+            .height(190.dp)
+            .clip(cardShape)
+            .background(ConcreteDark)
             .border(
                 width = 1.5.dp,
-                color = accentColor.copy(alpha = 0.65f),
-                shape = CutCornerShape(topStart = 16.dp, bottomEnd = 16.dp)
+                color = accentColor.copy(alpha = 0.8f),
+                shape = cardShape
+            )
+            .then(
+                if (onStageClick != null) Modifier.clickable(onClick = onStageClick) else Modifier
             )
     ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val w = size.width
-            val h = size.height
-
-            // Background speed grid lines
-            for (i in 1..4) {
-                val y = h * (i / 5f)
-                drawLine(
-                    color = SteelBorder.copy(alpha = 0.35f),
-                    start = Offset(0f, y),
-                    end = Offset(w, y),
-                    strokeWidth = 1.5f
-                )
-            }
-
-            // Halfpipe / Street rail geometry
-            val railY = h * 0.72f
-            val rampPath = Path().apply {
-                moveTo(0f, h * 0.42f)
-                quadraticTo(w * 0.14f, railY + 12f, w * 0.30f, railY)
-                lineTo(w * 0.72f, railY)
-                quadraticTo(w * 0.88f, railY + 12f, w, h * 0.40f)
-                lineTo(w, h)
-                lineTo(0f, h)
-                close()
-            }
-            drawPath(
-                path = rampPath,
-                brush = Brush.verticalGradient(
-                    colors = listOf(GripTapeSurface, AsphaltBlack),
-                    startY = h * 0.40f,
-                    endY = h
-                )
-            )
-
-            // Glowing coping / grind rail along the deck
-            drawLine(
-                color = accentColor,
-                start = Offset(w * 0.08f, railY - 2f),
-                end = Offset(w * 0.92f, railY - 2f),
-                strokeWidth = 6f,
-                cap = StrokeCap.Round
-            )
-            drawLine(
-                color = accentColor.copy(alpha = 0.28f),
-                start = Offset(w * 0.08f, railY - 2f),
-                end = Offset(w * 0.92f, railY - 2f),
-                strokeWidth = 16f,
-                cap = StrokeCap.Round
-            )
-
-            // Mode position markers along the rail (5 spots)
-            for (idx in 0..4) {
-                val mx = w * (0.16f + idx * 0.17f)
-                val isCurrent = idx == selectedIndex
-                drawCircle(
-                    color = if (isCurrent) accentColor else SteelBorder,
-                    radius = if (isCurrent) 8f else 4.5f,
-                    center = Offset(mx, railY + 18f)
-                )
-            }
-
-            // Continuous board position along rail based on selectedIndex + live pager drag
-            val continuousIdx = (selectedIndex + pageOffsetFraction).coerceIn(0f, 4f)
-            val boardX = w * (0.16f + continuousIdx * 0.17f)
-
-            // Parabolic ollie / kickflip arc height from trickBounce (0->1)
-            val jumpProgress = trickBounce.value
-            val popArc = sin(jumpProgress * PI).toFloat() * 58f
-            val bobOffset = sin(sparkPhase * 2f * PI).toFloat() * 3f
-            val boardCenterY = (railY - 22f) - popArc + bobOffset
-
-            // Shadow on the concrete
-            val shadowScale = (1f - (popArc / 95f)).coerceIn(0.45f, 1f)
-            drawOval(
-                color = Color.Black.copy(alpha = 0.45f * shadowScale),
-                topLeft = Offset(boardX - 48f * shadowScale, railY + 4f),
-                size = Size(96f * shadowScale, 12f * shadowScale)
-            )
-
-            // Speed trail / sparks behind the board
-            for (s in 0..5) {
-                val trailX = boardX - 28f - (s * 16f) - (sparkPhase * 18f)
-                val trailY = boardCenterY + 12f + (sin((s + sparkPhase * 6f).toDouble()).toFloat() * 8f)
-                drawCircle(
-                    color = accentColor.copy(alpha = (1f - s / 6f) * 0.7f),
-                    radius = (4.5f - s * 0.5f).coerceAtLeast(1.5f),
-                    center = Offset(trailX, trailY)
-                )
-            }
-
-            // Animated Skateboard (Deck + Trucks + Spinning Wheels)
-            val spinAngle = trickSpin.value + (pageOffsetFraction * 28f)
-            withTransform({
-                translate(left = boardX, top = boardCenterY)
-                rotate(degrees = spinAngle, pivot = Offset.Zero)
-            }) {
-                // Deck tail & nose curved silhouette
-                val deckPath = Path().apply {
-                    moveTo(-54f, -6f)
-                    lineTo(-38f, 2f)
-                    lineTo(38f, 2f)
-                    lineTo(54f, -6f)
-                    lineTo(50f, -13f)
-                    lineTo(35f, -5f)
-                    lineTo(-35f, -5f)
-                    lineTo(-50f, -13f)
-                    close()
-                }
-                drawPath(path = deckPath, color = accentColor)
-                // Grip tape top stripe
-                drawLine(
-                    color = AsphaltBlack,
-                    start = Offset(-36f, -4f),
-                    end = Offset(36f, -4f),
-                    strokeWidth = 3f,
-                    cap = StrokeCap.Round
-                )
-
-                // Trucks
-                drawRect(
-                    color = ChalkWhiteFallback,
-                    topLeft = Offset(-30f, 2f),
-                    size = Size(10f, 7f)
-                )
-                drawRect(
-                    color = ChalkWhiteFallback,
-                    topLeft = Offset(20f, 2f),
-                    size = Size(10f, 7f)
-                )
-
-                // Spinning wheels
-                listOf(-25f, 25f).forEach { wx ->
-                    drawCircle(
-                        color = ElectricCyan,
-                        radius = 8.5f,
-                        center = Offset(wx, 11f)
-                    )
-                    rotate(degrees = wheelSpin, pivot = Offset(wx, 11f)) {
-                        drawLine(
-                            color = AsphaltBlack,
-                            start = Offset(wx - 5f, 11f),
-                            end = Offset(wx + 5f, 11f),
-                            strokeWidth = 2f
-                        )
+        AnimatedContent(
+            targetState = Triple(selectedIndex, imageResId, modeTitle),
+            transitionSpec = {
+                val forward = targetState.first >= initialState.first
+                (slideInHorizontally(
+                    animationSpec = tween(320, easing = FastOutSlowInEasing),
+                    initialOffsetX = { if (forward) it / 3 else -it / 3 }
+                ) + scaleIn(
+                    initialScale = 0.94f,
+                    animationSpec = tween(320)
+                ) + fadeIn(animationSpec = tween(260))) togetherWith
+                    (slideOutHorizontally(
+                        animationSpec = tween(260, easing = FastOutSlowInEasing),
+                        targetOffsetX = { if (forward) -it / 4 else it / 4 }
+                    ) + fadeOut(animationSpec = tween(220)))
+            },
+            label = "modeStageImage"
+        ) { (_, resId, title) ->
+            Image(
+                painter = painterResource(id = resId),
+                contentDescription = title,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        scaleX = kenBurnsScale
+                        scaleY = kenBurnsScale
                     }
-                }
-            }
+            )
         }
 
-        // Top HUD corner tag inside the skate stage
+        // Dark THPS vignette for legible HUD text & glowing rail
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        0.0f to AsphaltBlack.copy(alpha = 0.52f),
+                        0.45f to AsphaltBlack.copy(alpha = 0.25f),
+                        0.78f to AsphaltBlack.copy(alpha = 0.82f),
+                        1.0f to AsphaltBlack.copy(alpha = 0.95f)
+                    )
+                )
+        )
+
+        // Top HUD corner tag
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(12.dp),
+                .padding(horizontal = 12.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -529,10 +451,105 @@ fun SkateModeAnimatedStage(
                 contentColor = AsphaltBlack
             )
             Text(
-                text = "DESLIZE OU TOQUE PARA TROCAR",
+                text = "TOQUE PARA ENTRAR",
                 style = MaterialTheme.typography.labelSmall,
-                color = MutedConcrete
+                color = ChalkWhiteFallback.copy(alpha = 0.85f)
             )
+        }
+
+        // Bottom HUD Mode Info + Kinetic Skateboard Rail Overlay
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 8.dp)
+        ) {
+            Text(
+                text = modeTitle,
+                style = MaterialTheme.typography.titleLarge,
+                color = ChalkWhiteFallback,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = modeDetails,
+                style = MaterialTheme.typography.bodySmall,
+                color = ChalkWhiteFallback.copy(alpha = 0.82f),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+
+            Canvas(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(26.dp)
+            ) {
+                val w = size.width
+                val railY = size.height * 0.65f
+                val safeTotal = totalModes.coerceAtLeast(2)
+                val maxIdx = (safeTotal - 1).coerceAtLeast(1)
+
+                drawLine(
+                    color = accentColor.copy(alpha = 0.35f),
+                    start = Offset(w * 0.06f, railY),
+                    end = Offset(w * 0.94f, railY),
+                    strokeWidth = 10f,
+                    cap = StrokeCap.Round
+                )
+                drawLine(
+                    color = accentColor,
+                    start = Offset(w * 0.06f, railY),
+                    end = Offset(w * 0.94f, railY),
+                    strokeWidth = 3.5f,
+                    cap = StrokeCap.Round
+                )
+
+                for (idx in 0 until safeTotal) {
+                    val mx = w * (0.14f + (idx.toFloat() / maxIdx) * 0.72f)
+                    val isCurrent = idx == selectedIndex
+                    drawCircle(
+                        color = if (isCurrent) accentColor else SteelBorder,
+                        radius = if (isCurrent) 6f else 3.5f,
+                        center = Offset(mx, railY + 7f)
+                    )
+                }
+
+                val continuousIdx = animatedBoardIdx.coerceIn(0f, maxIdx.toFloat())
+                val boardX = w * (0.14f + (continuousIdx / maxIdx) * 0.72f)
+                val popArc = sin(trickBounce.value * PI).toFloat() * 14f
+                val boardCenterY = (railY - 9f) - popArc
+                val spinAngle = trickSpin.value
+
+                withTransform({
+                    translate(left = boardX, top = boardCenterY)
+                    rotate(degrees = spinAngle, pivot = Offset.Zero)
+                }) {
+                    val deckPath = Path().apply {
+                        moveTo(-26f, -3f)
+                        lineTo(-18f, 1.5f)
+                        lineTo(18f, 1.5f)
+                        lineTo(26f, -3f)
+                        lineTo(24f, -6.5f)
+                        lineTo(16f, -2.5f)
+                        lineTo(-16f, -2.5f)
+                        lineTo(-24f, -6.5f)
+                        close()
+                    }
+                    drawPath(path = deckPath, color = accentColor)
+                    listOf(-12f, 12f).forEach { wx ->
+                        drawCircle(color = ElectricCyan, radius = 4f, center = Offset(wx, 5f))
+                        rotate(degrees = wheelSpin, pivot = Offset(wx, 5f)) {
+                            drawLine(
+                                color = AsphaltBlack,
+                                start = Offset(wx - 2.5f, 5f),
+                                end = Offset(wx + 2.5f, 5f),
+                                strokeWidth = 1.5f
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }

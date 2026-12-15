@@ -83,8 +83,11 @@ import com.example.ui.theme.ElectricCyan
 import com.example.ui.theme.HazardYellow
 import com.example.ui.theme.MutedConcrete
 import com.example.ui.theme.NeonLime
+import com.example.ui.theme.SpecialOrange
 import com.example.ui.theme.SteelBorder
 import com.example.ui.viewmodel.SessionsViewModel
+import java.text.SimpleDateFormat
+import java.util.Locale
 
 @Composable
 fun SessionsScreen(
@@ -285,7 +288,7 @@ private fun EmptySessionsView(onCreateSession: () -> Unit) {
         )
         Spacer(Modifier.height(6.dp))
         Text(
-            text = "Treine no modo Treino, Modo Linha, Detector Gyro ou registre manualmente seus acertos e erros de hoje.",
+            text = "Treine no modo Treino, Game of S.K.A.T.E. ou Modo Linha — cada sessão usada é gravada automaticamente com seu resumo.",
             style = MaterialTheme.typography.bodyMedium,
             color = MutedConcrete
         )
@@ -318,6 +321,20 @@ private fun SessionDayCard(
 ) {
     val total = session.totalHits + session.totalMisses
     val ratio = if (total > 0) session.totalHits.toFloat() / total.toFloat() else 0f
+    val (modeTag, modeColor) = remember(session.id, session.spotName) {
+        val spot = session.spotName.lowercase()
+        when {
+            "_treino_" in session.id || "treino" in spot -> "TREINO" to HazardYellow
+            "_gos_" in session.id || "game of s.k.a.t.e" in spot -> "GAME OF S.K.A.T.E." to ElectricCyan
+            "_linha_" in session.id || "modo linha" in spot -> "MODO LINHA" to SpecialOrange
+            else -> "DIÁRIO" to NeonLime
+        }
+    }
+    val timeLabel = remember(session.updatedAt) {
+        session.updatedAt?.toDate()?.let { date ->
+            SimpleDateFormat("HH:mm", Locale.getDefault()).format(date)
+        }
+    }
 
     Surface(
         modifier = Modifier
@@ -345,16 +362,27 @@ private fun SessionDayCard(
                     Icon(
                         imageVector = Icons.Default.CalendarToday,
                         contentDescription = null,
-                        tint = HazardYellow,
+                        tint = modeColor,
                         modifier = Modifier.size(18.dp)
                     )
                     Column {
-                        Text(
-                            text = session.dateKey,
-                            style = MaterialTheme.typography.titleLarge,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = if (timeLabel != null) "${session.dateKey} • $timeLabel" else session.dateKey,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            ArcadeBadge(
+                                text = modeTag,
+                                containerColor = modeColor.copy(alpha = 0.22f),
+                                contentColor = modeColor
+                            )
+                        }
                         if (session.spotName.isNotBlank()) {
+                            Spacer(Modifier.height(2.dp))
                             Text(
                                 text = session.spotName,
                                 style = MaterialTheme.typography.labelMedium,
@@ -398,28 +426,49 @@ private fun SessionDayCard(
                     contentColor = BailRed
                 )
                 Spacer(Modifier.weight(1f))
-                Text(
-                    text = "${(ratio * 100).toInt()}%",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = HazardYellow
+                if (total > 0) {
+                    Text(
+                        text = "${(ratio * 100).toInt()}%",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = HazardYellow
+                    )
+                }
+            }
+
+            if (total > 0) {
+                LinearProgressIndicator(
+                    progress = { ratio },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(6.dp),
+                    color = NeonLime,
+                    trackColor = BailRed.copy(alpha = 0.35f)
                 )
             }
 
-            LinearProgressIndicator(
-                progress = { ratio },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(6.dp),
-                color = NeonLime,
-                trackColor = BailRed.copy(alpha = 0.35f)
-            )
-
             if (session.notes.isNotBlank()) {
-                Text(
-                    text = session.notes,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MutedConcrete
-                )
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    color = AsphaltBlack.copy(alpha = 0.7f),
+                    border = BorderStroke(1.dp, SteelBorder),
+                    shape = CutCornerShape(6.dp)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            text = "RESUMO DA SESSÃO",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = modeColor
+                        )
+                        Text(
+                            text = session.notes,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                }
             }
 
             if (expanded) {

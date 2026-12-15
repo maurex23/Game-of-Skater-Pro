@@ -1,29 +1,26 @@
 package com.example.ui.viewmodel
 
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
 import com.example.data.catalog.TrickCatalog
 import com.example.data.model.SkateTrick
 import com.example.data.model.TrickCategory
 import com.example.data.model.TrickLogInput
+import com.example.data.repository.ModeSessionSnapshot
 import com.example.data.repository.SessionRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
-import kotlin.random.Random
 
 enum class GameOfSkateSubMode { VS_CPU, VS_FRIEND }
 
 enum class CpuDifficulty(
     val label: String,
-    val maxLevel: Int,
-    val cpuLandChance: Float
+    val maxLevel: Int
 ) {
-    INICIAL("Inicial (Nív. 1-2)", 2, 0.58f),
-    INTERMEDIARIO("Intermediário (Nív. 1-3)", 3, 0.74f),
-    AVANCADO("Avançado (Nív. 1-5)", 5, 0.88f)
+    INICIAL("Inicial (Nív. 1-2)", 2),
+    INTERMEDIARIO("Intermediário (Nív. 1-3)", 3),
+    AVANCADO("Avançado (Nív. 1-5)", 5)
 }
 
 enum class CpuTurnPhase {
@@ -46,10 +43,15 @@ data class GameOfSkateUiState(
     val cpuLetters: Int = 0,
     val activeTrick: SkateTrick? = null,
     val playerTrickOptions: List<SkateTrick> = emptyList(),
+    val playerSetTrick: SkateTrick? = null,
+    val playerConsecutiveHits: Int = 0,
+    val playerDefendStreak: Int = 0,
     val defenseTriesLeft: Int = 1,
     val matchHistory: List<GameOfSkateEvent> = emptyList(),
     val winnerLabel: String? = null,
     val loggedTricks: Map<String, TrickAttemptCount> = emptyMap(),
+    val activeCpuSessionId: String? = null,
+    val cpuAutoSaveStatus: String? = null,
     // Vs. Friend state
     val friend1Name: String = "Jogador 1",
     val friend2Name: String = "Jogador 2",
@@ -58,6 +60,8 @@ data class GameOfSkateUiState(
     val friendTurn: Int = 1,
     val friendUndoStack: List<Pair<Int, Int>> = emptyList(),
     val friendSuggestedTrick: SkateTrick? = null,
+    val activeFriendSessionId: String? = null,
+    val friendAutoSaveStatus: String? = null,
     val isSaving: Boolean = false,
     val feedbackMessage: String? = null
 ) {
@@ -87,43 +91,27 @@ class GameOfSkateViewModel(
 
     fun startNewCpuMatch(difficulty: CpuDifficulty = _uiState.value.difficulty) {
         val pool = TrickCatalog.tricksUpToLevel(difficulty.maxLevel, setOf(TrickCategory.SOLO, TrickCategory.BORDA))
-        val firstTrick = pool.randomOrNull()
-        val cpuLands = Random.nextFloat() < difficulty.cpuLandChance
-        if (firstTrick != null && cpuLands) {
-            _uiState.update {
-                it.copy(
-                    difficulty = difficulty,
-                    cpuTurnPhase = CpuTurnPhase.PLAYER_DEFEND,
-                    playerLetters = 0,
-                    cpuLetters = 0,
-                    activeTrick = firstTrick,
-                    playerTrickOptions = pool.shuffled().take(4),
-                    defenseTriesLeft = 1,
-                    matchHistory = listOf(
-                        GameOfSkateEvent("Máquina mandou: ${firstTrick.name}! Sua vez de defender.", true)
-                    ),
-                    winnerLabel = null,
-                    loggedTricks = emptyMap()
-                )
-            }
-        } else {
-            val trickName = firstTrick?.name ?: "Ollie"
-            _uiState.update {
-                it.copy(
-                    difficulty = difficulty,
-                    cpuTurnPhase = CpuTurnPhase.PLAYER_SET_CHOOSE,
-                    playerLetters = 0,
-                    cpuLetters = 0,
-                    activeTrick = null,
-                    playerTrickOptions = pool.shuffled().take(4),
-                    defenseTriesLeft = 1,
-                    matchHistory = listOf(
-                        GameOfSkateEvent("Máquina errou a tentativa ($trickName)! Agora você puxa a manobra.", false)
-                    ),
-                    winnerLabel = null,
-                    loggedTricks = emptyMap()
-                )
-            }
+        val firstTrick = pool.randomOrNull() ?: TrickCatalog.allTricks.first()
+        _uiState.update {
+            it.copy(
+                difficulty = difficulty,
+                cpuTurnPhase = CpuTurnPhase.PLAYER_DEFEND,
+                playerLetters = 0,
+                cpuLetters = 0,
+                activeTrick = firstTrick,
+                playerTrickOptions = pool.shuffled().take(4),
+                playerSetTrick = null,
+                playerConsecutiveHits = 0,
+                playerDefendStreak = 0,
+                defenseTriesLeft = 1,
+                matchHistory = listOf(
+                    GameOfSkateEvent("Máquina puxou: ${firstTrick.name}! Acerte 2 seguidas para passar a puxar.", true)
+                ),
+                winnerLabel = null,
+                loggedTricks = emptyMap(),
+                activeCpuSessionId = null,
+                cpuAutoSaveStatus = null
+            )
         }
     }
 
@@ -133,28 +121,17 @@ class GameOfSkateViewModel(
             state.difficulty.maxLevel,
             setOf(TrickCategory.SOLO, TrickCategory.BORDA)
         )
-        val trick = pool.randomOrNull() ?: return
-        val cpuLands = Random.nextFloat() < state.difficulty.cpuLandChance
+        val previousTrickId = state.activeTrick?.id
+        val trick = pool.filter { it.id != previousTrickId }.ifEmpty { pool }.randomOrNull() ?: return
+        val triesOnLastLetter = if (state.playerLetters == 4) 2 else 1
 
-        if (cpuLands) {
-            val triesOnLastLetter = if (state.playerLetters == 4) 2 else 1
-            _uiState.update {
-                it.copy(
-                    cpuTurnPhase = CpuTurnPhase.PLAYER_DEFEND,
-                    activeTrick = trick,
-                    defenseTriesLeft = triesOnLastLetter,
-                    matchHistory = (listOf(GameOfSkateEvent("Máquina acertou ${trick.name}. Defenda!", true)) + it.matchHistory).take(12)
-                )
-            }
-        } else {
-            _uiState.update {
-                it.copy(
-                    cpuTurnPhase = CpuTurnPhase.PLAYER_SET_CHOOSE,
-                    activeTrick = null,
-                    playerTrickOptions = pool.shuffled().take(4),
-                    matchHistory = (listOf(GameOfSkateEvent("Máquina errou ${trick.name}! Sua vez de puxar.", false)) + it.matchHistory).take(12)
-                )
-            }
+        _uiState.update {
+            it.copy(
+                cpuTurnPhase = CpuTurnPhase.PLAYER_DEFEND,
+                activeTrick = trick,
+                defenseTriesLeft = triesOnLastLetter,
+                matchHistory = (listOf(GameOfSkateEvent("Máquina puxou ${trick.name}. Defenda!", true)) + it.matchHistory).take(12)
+            )
         }
     }
 
@@ -162,23 +139,55 @@ class GameOfSkateViewModel(
         val state = _uiState.value
         val trick = state.activeTrick ?: return
         val updatedLog = updateAttemptLog(state.loggedTricks, trick, landed)
+        val sessionId = state.activeCpuSessionId ?: SessionRepository.newModeSessionId("gos_cpu")
 
         if (landed) {
-            _uiState.update {
-                it.copy(
-                    loggedTricks = updatedLog,
-                    cpuTurnPhase = CpuTurnPhase.CPU_SET_TRICK,
-                    matchHistory = (listOf(GameOfSkateEvent("Você defendeu ${trick.name}! Máquina continua puxando.", true)) + it.matchHistory).take(12)
+            val nextDefendStreak = state.playerDefendStreak + 1
+            if (nextDefendStreak >= 2) {
+                val pool = TrickCatalog.tricksUpToLevel(
+                    state.difficulty.maxLevel,
+                    setOf(TrickCategory.SOLO, TrickCategory.BORDA)
                 )
+                _uiState.update {
+                    it.copy(
+                        activeCpuSessionId = sessionId,
+                        loggedTricks = updatedLog,
+                        cpuTurnPhase = CpuTurnPhase.PLAYER_SET_CHOOSE,
+                        activeTrick = null,
+                        playerTrickOptions = pool.shuffled().take(4),
+                        playerSetTrick = null,
+                        playerConsecutiveHits = 0,
+                        playerDefendStreak = 0,
+                        cpuAutoSaveStatus = "Salvando...",
+                        matchHistory = (listOf(
+                            GameOfSkateEvent("Você acertou 2 manobras da Máquina (${trick.name})! Você voltou a puxar!", true)
+                        ) + it.matchHistory).take(12)
+                    )
+                }
+            } else {
+                _uiState.update {
+                    it.copy(
+                        activeCpuSessionId = sessionId,
+                        loggedTricks = updatedLog,
+                        cpuTurnPhase = CpuTurnPhase.CPU_SET_TRICK,
+                        playerDefendStreak = nextDefendStreak,
+                        cpuAutoSaveStatus = "Salvando...",
+                        matchHistory = (listOf(
+                            GameOfSkateEvent("Você defendeu ${trick.name} (1/2)! Acerte mais 1 da Máquina para voltar a puxar.", true)
+                        ) + it.matchHistory).take(12)
+                    )
+                }
+                cpuRollNewSetTrick()
             }
-            cpuRollNewSetTrick()
         } else {
             val remainingTries = state.defenseTriesLeft - 1
             if (remainingTries > 0) {
                 _uiState.update {
                     it.copy(
+                        activeCpuSessionId = sessionId,
                         loggedTricks = updatedLog,
                         defenseTriesLeft = remainingTries,
+                        cpuAutoSaveStatus = "Salvando...",
                         matchHistory = (listOf(GameOfSkateEvent("Última letra (E): você tem mais 1 tentativa em ${trick.name}!", false)) + it.matchHistory).take(12)
                     )
                 }
@@ -188,19 +197,25 @@ class GameOfSkateViewModel(
                 if (nextLetters >= 5) {
                     _uiState.update {
                         it.copy(
+                            activeCpuSessionId = sessionId,
                             playerLetters = 5,
                             loggedTricks = updatedLog,
+                            playerDefendStreak = 0,
                             cpuTurnPhase = CpuTurnPhase.MATCH_OVER,
                             winnerLabel = "Máquina venceu (S.K.A.T.E.)",
+                            cpuAutoSaveStatus = "Salvando...",
                             matchHistory = (listOf(GameOfSkateEvent("Você levou a letra $letterChar em ${trick.name}. Fim de jogo!", false)) + it.matchHistory).take(12)
                         )
                     }
                 } else {
                     _uiState.update {
                         it.copy(
+                            activeCpuSessionId = sessionId,
                             playerLetters = nextLetters,
                             loggedTricks = updatedLog,
+                            playerDefendStreak = 0,
                             cpuTurnPhase = CpuTurnPhase.CPU_SET_TRICK,
+                            cpuAutoSaveStatus = "Salvando...",
                             matchHistory = (listOf(GameOfSkateEvent("Você errou ${trick.name} -> Letra '$letterChar'!", false)) + it.matchHistory).take(12)
                         )
                     }
@@ -208,6 +223,7 @@ class GameOfSkateViewModel(
                 }
             }
         }
+        persistCpuSession(_uiState.value)
     }
 
     fun rerollPlayerTrickOptions() {
@@ -216,46 +232,61 @@ class GameOfSkateViewModel(
             state.difficulty.maxLevel,
             setOf(TrickCategory.SOLO, TrickCategory.BORDA)
         )
-        _uiState.update { it.copy(playerTrickOptions = pool.shuffled().take(4)) }
+        val lockedTrick = state.playerSetTrick?.takeIf { state.playerConsecutiveHits > 0 }
+        val options = if (lockedTrick != null) {
+            listOf(lockedTrick) + pool.filter { it.id != lockedTrick.id }.shuffled().take(3)
+        } else {
+            pool.shuffled().take(4)
+        }
+        _uiState.update { it.copy(playerTrickOptions = options) }
     }
 
     fun onPlayerAttemptSetTrick(trick: SkateTrick, landed: Boolean) {
         val state = _uiState.value
         val updatedLog = updateAttemptLog(state.loggedTricks, trick, landed)
+        val sessionId = state.activeCpuSessionId ?: SessionRepository.newModeSessionId("gos_cpu")
 
         if (!landed) {
             _uiState.update {
                 it.copy(
+                    activeCpuSessionId = sessionId,
                     loggedTricks = updatedLog,
                     cpuTurnPhase = CpuTurnPhase.CPU_SET_TRICK,
-                    matchHistory = (listOf(GameOfSkateEvent("Você errou sua manobra (${trick.name}). Vez da Máquina puxar.", false)) + it.matchHistory).take(12)
+                    playerSetTrick = null,
+                    playerConsecutiveHits = 0,
+                    playerDefendStreak = 0,
+                    cpuAutoSaveStatus = "Salvando...",
+                    matchHistory = (listOf(
+                        GameOfSkateEvent("Você errou ${trick.name}. A Máquina passou a puxar!", false)
+                    ) + it.matchHistory).take(12)
                 )
             }
             cpuRollNewSetTrick()
+            persistCpuSession(_uiState.value)
             return
         }
 
-        // Player landed! CPU defends (2 tries if CPU is on final 'E')
-        val cpuMaxTries = if (state.cpuLetters == 4) 2 else 1
-        var cpuDefended = false
-        for (attempt in 1..cpuMaxTries) {
-            if (Random.nextFloat() < state.difficulty.cpuLandChance) {
-                cpuDefended = true
-                break
-            }
-        }
+        val isSameTrick = state.playerSetTrick?.id == trick.id
+        val nextStreak = if (isSameTrick) state.playerConsecutiveHits + 1 else 1
 
-        if (cpuDefended) {
-            val pool = TrickCatalog.tricksUpToLevel(
-                state.difficulty.maxLevel,
-                setOf(TrickCategory.SOLO, TrickCategory.BORDA)
-            )
+        if (nextStreak < 2) {
+            val currentOptions = if (state.playerTrickOptions.any { it.id == trick.id }) {
+                state.playerTrickOptions
+            } else {
+                listOf(trick) + state.playerTrickOptions.take(3)
+            }
             _uiState.update {
                 it.copy(
+                    activeCpuSessionId = sessionId,
                     loggedTricks = updatedLog,
                     cpuTurnPhase = CpuTurnPhase.PLAYER_SET_CHOOSE,
-                    playerTrickOptions = pool.shuffled().take(4),
-                    matchHistory = (listOf(GameOfSkateEvent("Você acertou ${trick.name} e a Máquina também defendeu! Continue puxando.", true)) + it.matchHistory).take(12)
+                    playerTrickOptions = currentOptions,
+                    playerSetTrick = trick,
+                    playerConsecutiveHits = 1,
+                    cpuAutoSaveStatus = "Salvando...",
+                    matchHistory = (listOf(
+                        GameOfSkateEvent("1/2 em ${trick.name}! Acerte ${trick.name} mais 1x seguida para dar uma letra na Máquina.", true)
+                    ) + it.matchHistory).take(12)
                 )
             }
         } else {
@@ -264,11 +295,17 @@ class GameOfSkateViewModel(
             if (nextCpuLetters >= 5) {
                 _uiState.update {
                     it.copy(
+                        activeCpuSessionId = sessionId,
                         cpuLetters = 5,
                         loggedTricks = updatedLog,
+                        playerSetTrick = null,
+                        playerConsecutiveHits = 0,
                         cpuTurnPhase = CpuTurnPhase.MATCH_OVER,
                         winnerLabel = "Você venceu a Máquina!",
-                        matchHistory = (listOf(GameOfSkateEvent("Máquina errou ${trick.name} e fechou S.K.A.T.E.! Vitória!", true)) + it.matchHistory).take(12)
+                        cpuAutoSaveStatus = "Salvando...",
+                        matchHistory = (listOf(
+                            GameOfSkateEvent("2/2 seguidas em ${trick.name}! Máquina levou '$letterChar' e fechou S.K.A.T.E.! Vitória!", true)
+                        ) + it.matchHistory).take(12)
                     )
                 }
             } else {
@@ -278,15 +315,22 @@ class GameOfSkateViewModel(
                 )
                 _uiState.update {
                     it.copy(
+                        activeCpuSessionId = sessionId,
                         cpuLetters = nextCpuLetters,
                         loggedTricks = updatedLog,
                         cpuTurnPhase = CpuTurnPhase.PLAYER_SET_CHOOSE,
                         playerTrickOptions = pool.shuffled().take(4),
-                        matchHistory = (listOf(GameOfSkateEvent("Você acertou ${trick.name}! Máquina levou a letra '$letterChar'!", true)) + it.matchHistory).take(12)
+                        playerSetTrick = null,
+                        playerConsecutiveHits = 0,
+                        cpuAutoSaveStatus = "Salvando...",
+                        matchHistory = (listOf(
+                            GameOfSkateEvent("2/2 seguidas em ${trick.name}! Máquina ganhou a letra '$letterChar'! Continue puxando.", true)
+                        ) + it.matchHistory).take(12)
                     )
                 }
             }
         }
+        persistCpuSession(_uiState.value)
     }
 
     // === VS FRIEND MODE ===
@@ -297,28 +341,35 @@ class GameOfSkateViewModel(
                 friend2Name = name2.take(18).ifBlank { "Jogador 2" }
             )
         }
+        persistFriendSession(_uiState.value)
     }
 
     fun addLetterToFriend(playerIndex: Int) {
         _uiState.update { state ->
             if (state.friendWinner != null) return@update state
             val snapshot = state.friend1Letters to state.friend2Letters
+            val sessionId = state.activeFriendSessionId ?: SessionRepository.newModeSessionId("gos_amigo")
             if (playerIndex == 1) {
                 val next = (state.friend1Letters + 1).coerceAtMost(5)
                 state.copy(
+                    activeFriendSessionId = sessionId,
                     friend1Letters = next,
                     friendUndoStack = state.friendUndoStack + snapshot,
-                    friendTurn = if (next < 5) 2 else state.friendTurn
+                    friendTurn = if (next < 5) 2 else state.friendTurn,
+                    friendAutoSaveStatus = "Salvando..."
                 )
             } else {
                 val next = (state.friend2Letters + 1).coerceAtMost(5)
                 state.copy(
+                    activeFriendSessionId = sessionId,
                     friend2Letters = next,
                     friendUndoStack = state.friendUndoStack + snapshot,
-                    friendTurn = if (next < 5) 1 else state.friendTurn
+                    friendTurn = if (next < 5) 1 else state.friendTurn,
+                    friendAutoSaveStatus = "Salvando..."
                 )
             }
         }
+        persistFriendSession(_uiState.value)
     }
 
     fun toggleFriendTurn() {
@@ -331,9 +382,11 @@ class GameOfSkateViewModel(
             state.copy(
                 friend1Letters = prev.first,
                 friend2Letters = prev.second,
-                friendUndoStack = state.friendUndoStack.dropLast(1)
+                friendUndoStack = state.friendUndoStack.dropLast(1),
+                friendAutoSaveStatus = if (state.activeFriendSessionId != null) "Salvando..." else null
             )
         }
+        persistFriendSession(_uiState.value)
     }
 
     fun suggestFriendTrick() {
@@ -348,38 +401,76 @@ class GameOfSkateViewModel(
                 friend2Letters = 0,
                 friendTurn = 1,
                 friendUndoStack = emptyList(),
-                friendSuggestedTrick = null
+                friendSuggestedTrick = null,
+                activeFriendSessionId = null,
+                friendAutoSaveStatus = null
             )
         }
     }
 
-    fun saveCpuTricksToSession() {
-        val entries = _uiState.value.loggedTricks.values
+    private fun persistCpuSession(state: GameOfSkateUiState) {
+        val sessionId = state.activeCpuSessionId ?: return
+        val entries = state.loggedTricks.values
             .filter { it.hits > 0 || it.misses > 0 }
+            .sortedByDescending { it.hits + it.misses }
             .map { TrickLogInput(it.trick, it.hits, it.misses) }
-        if (entries.isEmpty()) {
-            _uiState.update { it.copy(feedbackMessage = "Jogue ao menos uma manobra para registrar.") }
-            return
-        }
-        viewModelScope.launch {
-            _uiState.update { it.copy(isSaving = true) }
-            val res = repository.recordTrickResults(
-                userId = currentUserId,
-                spotName = "Game of S.K.A.T.E.",
-                results = entries
-            )
-            _uiState.update {
-                if (res.isSuccess) {
-                    it.copy(
-                        isSaving = false,
-                        loggedTricks = emptyMap(),
-                        feedbackMessage = "Manobras do Game of S.K.A.T.E. salvas na sessão!"
+        if (entries.isEmpty()) return
+
+        val status = state.winnerLabel ?: "Em andamento"
+        val tricksSummary = entries.joinToString(", ") { "${it.trick.name} (${it.hits}A/${it.misses}E)" }
+        val summary = "Modo: Game of S.K.A.T.E. vs Máquina (${state.difficulty.label.substringBefore(" ")}) • " +
+            "Placar: Você (${formatLetters(state.playerLetters)}) x CPU (${formatLetters(state.cpuLetters)}) • " +
+            "$status • $tricksSummary"
+
+        val snapshot = ModeSessionSnapshot(
+            sessionId = sessionId,
+            dateKey = SessionRepository.todayDateKey(),
+            spotName = "Game of S.K.A.T.E. • Vs. Máquina",
+            summaryNotes = summary.take(300),
+            totalHits = entries.sumOf { it.hits.toLong() },
+            totalMisses = entries.sumOf { it.misses.toLong() },
+            entries = entries
+        )
+
+        repository.enqueueModeSessionSave(currentUserId, snapshot) { res ->
+            _uiState.update { current ->
+                if (current.activeCpuSessionId == sessionId) {
+                    current.copy(
+                        cpuAutoSaveStatus = if (res.isSuccess) "Gravado automaticamente" else "Erro ao gravar"
                     )
                 } else {
-                    it.copy(
-                        isSaving = false,
-                        feedbackMessage = res.exceptionOrNull()?.localizedMessage ?: "Erro ao salvar."
+                    current
+                }
+            }
+        }
+    }
+
+    private fun persistFriendSession(state: GameOfSkateUiState) {
+        val sessionId = state.activeFriendSessionId ?: return
+        val winnerPart = state.friendWinner?.let { "Campeão: $it" } ?: "Partida em andamento"
+        val suggestionPart = state.friendSuggestedTrick?.let { " • Última sugestão: ${it.name}" } ?: ""
+        val summary = "Modo: Game of S.K.A.T.E. vs Amigo • " +
+            "${state.friend1Name} (${formatLetters(state.friend1Letters)}) x " +
+            "${state.friend2Name} (${formatLetters(state.friend2Letters)}) • $winnerPart$suggestionPart"
+
+        val snapshot = ModeSessionSnapshot(
+            sessionId = sessionId,
+            dateKey = SessionRepository.todayDateKey(),
+            spotName = "Game of S.K.A.T.E. • Vs. Amigo",
+            summaryNotes = summary.take(300),
+            totalHits = 0L,
+            totalMisses = (state.friend1Letters + state.friend2Letters).toLong(),
+            entries = emptyList()
+        )
+
+        repository.enqueueModeSessionSave(currentUserId, snapshot) { res ->
+            _uiState.update { current ->
+                if (current.activeFriendSessionId == sessionId) {
+                    current.copy(
+                        friendAutoSaveStatus = if (res.isSuccess) "Gravado automaticamente" else "Erro ao gravar"
                     )
+                } else {
+                    current
                 }
             }
         }
@@ -401,5 +492,8 @@ class GameOfSkateViewModel(
 
     companion object {
         const val SKATE_LETTERS = "SKATE"
+
+        fun formatLetters(count: Int): String =
+            if (count <= 0) "0 letras" else SKATE_LETTERS.take(count.coerceAtMost(5))
     }
 }

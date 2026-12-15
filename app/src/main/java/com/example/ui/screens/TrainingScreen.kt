@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -24,22 +25,32 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Save
+import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Explore
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
@@ -54,9 +65,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.model.SkateTrick
+import com.example.sensor.GyroPhase
 import com.example.ui.components.ArcadeBadge
 import com.example.ui.components.ArcadeTopBar
 import com.example.ui.components.CategoryMultiSelectRow
+import com.example.ui.components.GyroOscilloscopeCanvas
 import com.example.ui.components.LevelSelectorRow
 import com.example.ui.components.categoryColor
 import com.example.ui.theme.AsphaltBlack
@@ -69,7 +82,10 @@ import com.example.ui.theme.MutedConcrete
 import com.example.ui.theme.NeonLime
 import com.example.ui.theme.SpecialOrange
 import com.example.ui.theme.SteelBorder
+import com.example.ui.theme.TrickPurple
+import com.example.ui.viewmodel.TrainingUiState
 import com.example.ui.viewmodel.TrainingViewModel
+import java.util.Locale
 
 @Composable
 fun TrainingScreen(
@@ -207,23 +223,83 @@ fun TrainingScreen(
                     }
                 }
 
-                // Spot + Save Session to Firestore
+                // Integrated Pocket Gyroscope Detection Mode inside Training
+                if (uiState.currentTrick != null) {
+                    item {
+                        TrainingGyroPanel(
+                            uiState = uiState,
+                            onToggleExpand = viewModel::toggleGyroPanel,
+                            onStart = viewModel::startGyroMonitoring,
+                            onStop = viewModel::stopGyroMonitoring,
+                            onRearm = viewModel::rearmGyroNow,
+                            onSensitivityChange = viewModel::updateGyroSensitivity,
+                            onToggleAutoRearm = viewModel::toggleGyroAutoRearm
+                        )
+                    }
+                }
+
+                // Embedded Session Summary & Auto-Record Panel
                 item {
+                    val hasActivity = (uiState.totalHits + uiState.totalMisses) > 0
+                    val executedList = uiState.sessionLog.values
+                        .filter { it.hits > 0 || it.misses > 0 }
+                        .sortedByDescending { it.hits + it.misses }
+
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
                         color = ConcreteDark,
-                        border = BorderStroke(1.dp, SteelBorder),
+                        border = BorderStroke(1.5.dp, if (hasActivity) NeonLime else SteelBorder),
                         shape = CutCornerShape(topStart = 12.dp, bottomEnd = 12.dp)
                     ) {
                         Column(
                             modifier = Modifier.padding(14.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Text(
-                                text = "SALVAR TREINO NA SESSÃO DE HOJE",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = NeonLime
-                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "RESUMO DA SESSÃO • TREINO",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = if (hasActivity) NeonLime else MutedConcrete
+                                )
+                                ArcadeBadge(
+                                    text = if (hasActivity) {
+                                        uiState.autoSaveStatus?.uppercase() ?: "GRAVADO AUTO"
+                                    } else {
+                                        "AGUARDANDO 1ª MANOBRA"
+                                    },
+                                    containerColor = if (hasActivity) NeonLime.copy(alpha = 0.2f) else ConcreteElevated,
+                                    contentColor = if (hasActivity) NeonLime else MutedConcrete
+                                )
+                            }
+
+                            if (hasActivity) {
+                                val modeText = if (uiState.usedGyroInSession) {
+                                    "Modo Treino + Giroscópio"
+                                } else {
+                                    "Modo Treino de Manobras"
+                                }
+                                Text(
+                                    text = "$modeText • ${uiState.totalHits} acerto(s), ${uiState.totalMisses} erro(s) • Melhor combo: ${uiState.bestCombo}x",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = executedList.joinToString(" • ") { "${it.trick.name}: ${it.hits}A/${it.misses}E" },
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = ElectricCyan
+                                )
+                            } else {
+                                Text(
+                                    text = "Assim que você acertar ou errar a primeira manobra (manual ou giroscópio), a sessão é gravada automaticamente.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MutedConcrete
+                                )
+                            }
+
                             OutlinedTextField(
                                 value = uiState.spotName,
                                 onValueChange = viewModel::updateSpotName,
@@ -236,32 +312,24 @@ fun TrainingScreen(
                                     focusedLabelColor = HazardYellow
                                 )
                             )
-                            Button(
-                                onClick = viewModel::saveSessionToCloud,
-                                enabled = !uiState.isSaving && (uiState.totalHits + uiState.totalMisses > 0),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(52.dp)
-                                    .minimumInteractiveComponentSize()
-                                    .testTag("save_training_session_button"),
-                                shape = CutCornerShape(topStart = 10.dp, bottomEnd = 10.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = NeonLime,
-                                    contentColor = AsphaltBlack
-                                )
-                            ) {
-                                if (uiState.isSaving) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(20.dp),
-                                        color = AsphaltBlack,
-                                        strokeWidth = 2.dp
-                                    )
-                                } else {
-                                    Icon(Icons.Default.Save, contentDescription = null)
+
+                            if (hasActivity) {
+                                OutlinedButton(
+                                    onClick = viewModel::startNewTrainingSession,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(48.dp)
+                                        .minimumInteractiveComponentSize()
+                                        .testTag("new_training_session_button"),
+                                    shape = CutCornerShape(topStart = 10.dp, bottomEnd = 10.dp),
+                                    border = BorderStroke(1.5.dp, HazardYellow)
+                                ) {
+                                    Icon(Icons.Default.Refresh, contentDescription = null, tint = HazardYellow)
                                     Spacer(Modifier.width(8.dp))
                                     Text(
-                                        text = "SALVAR (${uiState.totalHits} ACERTOS • ${uiState.totalMisses} ERROS)",
-                                        style = MaterialTheme.typography.labelLarge
+                                        text = "INICIAR NOVA SESSÃO",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = HazardYellow
                                     )
                                 }
                             }
@@ -329,6 +397,297 @@ fun TrainingScreen(
                                     style = MaterialTheme.typography.labelLarge,
                                     color = NeonLime
                                 )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TrainingGyroPanel(
+    uiState: TrainingUiState,
+    onToggleExpand: () -> Unit,
+    onStart: () -> Unit,
+    onStop: () -> Unit,
+    onRearm: () -> Unit,
+    onSensitivityChange: (Float) -> Unit,
+    onToggleAutoRearm: () -> Unit
+) {
+    val phaseColor = when (uiState.gyroTelemetry.phase) {
+        GyroPhase.IDLE -> TrickPurple
+        GyroPhase.ARMING -> HazardYellow
+        GyroPhase.ROLLING_WAIT -> ElectricCyan
+        GyroPhase.IN_AIR_TRICK -> SpecialOrange
+        GyroPhase.LANDING_CHECK -> TrickPurple
+        GyroPhase.RESULT_LANDED -> NeonLime
+        GyroPhase.RESULT_BAILED -> BailRed
+    }
+
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("training_gyro_panel"),
+        color = ConcreteDark,
+        border = BorderStroke(
+            width = if (uiState.isGyroMonitoring) 2.dp else 1.5.dp,
+            color = if (uiState.isGyroMonitoring) phaseColor else TrickPurple
+        ),
+        shape = CutCornerShape(topStart = 12.dp, bottomEnd = 12.dp)
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onToggleExpand)
+                    .minimumInteractiveComponentSize()
+                    .padding(horizontal = 14.dp, vertical = 12.dp)
+                    .testTag("training_gyro_toggle"),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Explore,
+                        contentDescription = null,
+                        tint = if (uiState.isGyroMonitoring) phaseColor else TrickPurple
+                    )
+                    Column {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = "MODO GIROSCÓPIO (BOLSO)",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            ArcadeBadge(
+                                text = if (uiState.isGyroMonitoring) "ATIVO" else "AUTO",
+                                containerColor = if (uiState.isGyroMonitoring) phaseColor else TrickPurple.copy(alpha = 0.25f),
+                                contentColor = if (uiState.isGyroMonitoring) AsphaltBlack else TrickPurple
+                            )
+                        }
+                        Text(
+                            text = if (uiState.isGyroMonitoring) {
+                                uiState.gyroTelemetry.statusDetail
+                            } else {
+                                "Conta acertos/erros automaticamente na manobra selecionada"
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MutedConcrete
+                        )
+                    }
+                }
+                Icon(
+                    imageVector = if (uiState.gyroPanelExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                    contentDescription = if (uiState.gyroPanelExpanded) "Recolher modo giroscópio" else "Expandir modo giroscópio",
+                    tint = TrickPurple
+                )
+            }
+
+            AnimatedVisibility(visible = uiState.gyroPanelExpanded) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 14.dp, end = 14.dp, bottom = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    if (!uiState.gyroTelemetry.hasGyroscope) {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            color = SpecialOrange.copy(alpha = 0.14f),
+                            border = BorderStroke(1.dp, SpecialOrange),
+                            shape = CutCornerShape(6.dp)
+                        ) {
+                            Text(
+                                text = if (uiState.gyroTelemetry.hasAccelerometer) {
+                                    "Giroscópio ausente neste aparelho; usando acelerômetro de movimento como fallback."
+                                } else {
+                                    "Sensores de movimento indisponíveis neste dispositivo."
+                                },
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = SpecialOrange,
+                                modifier = Modifier.padding(10.dp)
+                            )
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        ArcadeBadge(
+                            text = uiState.gyroTelemetry.phase.label,
+                            containerColor = phaseColor,
+                            contentColor = AsphaltBlack
+                        )
+                        Text(
+                            text = "MANOBRA: ${uiState.currentTrick?.name ?: ""}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = HazardYellow
+                        )
+                    }
+
+                    GyroOscilloscopeCanvas(
+                        gyroHistory = uiState.gyroTelemetry.gyroHistory,
+                        accelHistory = uiState.gyroTelemetry.accelHistory,
+                        accentColor = TrickPurple
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = "GIRO: ${String.format(Locale.US, "%.2f", uiState.gyroTelemetry.gyroMag)} rad/s",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = TrickPurple
+                        )
+                        Text(
+                            text = "ACEL: ${String.format(Locale.US, "%.2f", uiState.gyroTelemetry.accelMag)} m/s²",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = ElectricCyan
+                        )
+                        Text(
+                            text = "PICO: ${String.format(Locale.US, "%.1f", uiState.gyroTelemetry.peakGyroInAttempt)}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = SpecialOrange
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "SENSIBILIDADE",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = ElectricCyan
+                        )
+                        Text(
+                            text = "${String.format(Locale.US, "%.1f", uiState.gyroSensitivity)}x",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = HazardYellow
+                        )
+                    }
+                    Slider(
+                        value = uiState.gyroSensitivity,
+                        onValueChange = onSensitivityChange,
+                        valueRange = 0.6f..1.5f,
+                        colors = SliderDefaults.colors(
+                            thumbColor = HazardYellow,
+                            activeTrackColor = TrickPurple
+                        )
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Re-armar automático após lance",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Switch(
+                            checked = uiState.gyroAutoRearm,
+                            onCheckedChange = { onToggleAutoRearm() },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = AsphaltBlack,
+                                checkedTrackColor = NeonLime
+                            )
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Button(
+                            onClick = {
+                                if (uiState.isGyroMonitoring) onStop() else onStart()
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(50.dp)
+                                .minimumInteractiveComponentSize()
+                                .testTag("training_gyro_start_stop"),
+                            shape = CutCornerShape(8.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = if (uiState.isGyroMonitoring) BailRed else TrickPurple,
+                                contentColor = AsphaltBlack
+                            )
+                        ) {
+                            Icon(
+                                imageVector = if (uiState.isGyroMonitoring) Icons.Default.Stop else Icons.Default.PlayArrow,
+                                contentDescription = null
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = if (uiState.isGyroMonitoring) "PARAR GIROSCÓPIO" else "INICIAR NO BOLSO",
+                                style = MaterialTheme.typography.labelLarge
+                            )
+                        }
+
+                        if (uiState.isGyroMonitoring) {
+                            OutlinedButton(
+                                onClick = onRearm,
+                                modifier = Modifier
+                                    .height(50.dp)
+                                    .minimumInteractiveComponentSize(),
+                                shape = CutCornerShape(8.dp),
+                                border = BorderStroke(1.5.dp, ElectricCyan)
+                            ) {
+                                Icon(Icons.Default.Refresh, contentDescription = "Re-armar", tint = ElectricCyan)
+                            }
+                        }
+                    }
+
+                    if (uiState.lastGyroEvents.isNotEmpty()) {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            uiState.lastGyroEvents.forEach { ev ->
+                                val evColor = if (ev.landed) NeonLime else BailRed
+                                Surface(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    color = AsphaltBlack,
+                                    border = BorderStroke(1.dp, evColor.copy(alpha = 0.55f)),
+                                    shape = CutCornerShape(6.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(10.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            imageVector = if (ev.landed) Icons.Default.CheckCircle else Icons.Default.ErrorOutline,
+                                            contentDescription = null,
+                                            tint = evColor,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Column {
+                                            Text(
+                                                text = "${ev.trickName} • ${if (ev.landed) "+1 ACERTO" else "+1 ERRO"}",
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = evColor
+                                            )
+                                            Text(
+                                                text = ev.reason,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MutedConcrete
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -420,6 +779,12 @@ private fun ActiveTrainingDeckCard(
                 text = trick.name.uppercase(),
                 style = MaterialTheme.typography.displayLarge,
                 color = MaterialTheme.colorScheme.onSurface
+            )
+
+            Text(
+                text = "Base: ${trick.base} • Direção: ${trick.direction} • ${trick.modality}",
+                style = MaterialTheme.typography.labelMedium,
+                color = ElectricCyan
             )
 
             Text(

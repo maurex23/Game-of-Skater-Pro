@@ -156,7 +156,7 @@ fun AuthScreen(
                     icon = Icons.Default.ElectricBolt,
                     accent = HazardYellow,
                     title = "TREINO • GAME OF S.K.A.T.E. • LINHA",
-                    subtitle = "5 níveis e categorias Solo, Borda, Grind, Aéreo e Transition"
+                    subtitle = "5 níveis e categorias Solo, Borda, Grind, Aéreo, Transition e Freestyle"
                 )
                 FeatureTeaserRow(
                     icon = Icons.Default.Explore,
