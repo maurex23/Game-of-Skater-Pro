@@ -57,7 +57,8 @@ data class TrainingUiState(
     val gyroAutoRearm: Boolean = true,
     val gyroSensitivity: Float = 1.0f,
     val gyroTelemetry: SensorTelemetry = SensorTelemetry(),
-    val lastGyroEvents: List<TrainingGyroEvent> = emptyList()
+    val lastGyroEvents: List<TrainingGyroEvent> = emptyList(),
+    val gyroSessionLog: Map<String, TrickAttemptCount> = emptyMap()
 ) {
     val currentTrick: SkateTrick?
         get() = filteredTricks.getOrNull(currentTrickIndex)
@@ -180,12 +181,19 @@ class TrainingViewModel(
             val trick = state.currentTrick ?: return@update state
             val prev = state.sessionLog[trick.id] ?: TrickAttemptCount(trick)
             val updated = prev.copy(hits = prev.hits + 1)
+            val nextGyroLog = if (fromGyro) {
+                val prevGyro = state.gyroSessionLog[trick.id] ?: TrickAttemptCount(trick)
+                state.gyroSessionLog + (trick.id to prevGyro.copy(hits = prevGyro.hits + 1))
+            } else {
+                state.gyroSessionLog
+            }
             val nextCombo = state.currentCombo + 1
             val sessionId = state.activeSessionId ?: SessionRepository.newModeSessionId("treino")
             val nextState = state.copy(
                 activeSessionId = sessionId,
                 usedGyroInSession = state.usedGyroInSession || fromGyro,
                 sessionLog = state.sessionLog + (trick.id to updated),
+                gyroSessionLog = nextGyroLog,
                 currentCombo = nextCombo,
                 bestCombo = maxOf(state.bestCombo, nextCombo),
                 autoSaveStatus = "Salvando..."
@@ -202,11 +210,18 @@ class TrainingViewModel(
             val trick = state.currentTrick ?: return@update state
             val prev = state.sessionLog[trick.id] ?: TrickAttemptCount(trick)
             val updated = prev.copy(misses = prev.misses + 1)
+            val nextGyroLog = if (fromGyro) {
+                val prevGyro = state.gyroSessionLog[trick.id] ?: TrickAttemptCount(trick)
+                state.gyroSessionLog + (trick.id to prevGyro.copy(misses = prevGyro.misses + 1))
+            } else {
+                state.gyroSessionLog
+            }
             val sessionId = state.activeSessionId ?: SessionRepository.newModeSessionId("treino")
             val nextState = state.copy(
                 activeSessionId = sessionId,
                 usedGyroInSession = state.usedGyroInSession || fromGyro,
                 sessionLog = state.sessionLog + (trick.id to updated),
+                gyroSessionLog = nextGyroLog,
                 currentCombo = 0,
                 autoSaveStatus = "Salvando..."
             )
@@ -273,7 +288,7 @@ class TrainingViewModel(
         val trickName = _uiState.value.currentTrick?.name ?: "Manobra"
         _uiState.update { state ->
             state.copy(
-                lastGyroEvents = (listOf(TrainingGyroEvent(trickName, landed, reason)) + state.lastGyroEvents).take(5)
+                lastGyroEvents = (listOf(TrainingGyroEvent(trickName, landed, reason)) + state.lastGyroEvents).take(15)
             )
         }
 
@@ -284,6 +299,56 @@ class TrainingViewModel(
                     detector.rearmForNextAttempt()
                 }
             }
+        }
+    }
+
+    fun clearGyroLog() {
+        var snapshotToSave: ModeSessionSnapshot? = null
+        var sessionIdToDelete: String? = null
+        _uiState.update { state ->
+            if (state.lastGyroEvents.isEmpty() && state.gyroSessionLog.isEmpty()) {
+                return@update state
+            }
+            val remainingLog = state.sessionLog.mapNotNull { (trickId, totalCount) ->
+                val gyroCount = state.gyroSessionLog[trickId]
+                val nextHits = (totalCount.hits - (gyroCount?.hits ?: 0)).coerceAtLeast(0)
+                val nextMisses = (totalCount.misses - (gyroCount?.misses ?: 0)).coerceAtLeast(0)
+                if (nextHits == 0 && nextMisses == 0) {
+                    null
+                } else {
+                    trickId to totalCount.copy(hits = nextHits, misses = nextMisses)
+                }
+            }.toMap()
+
+            val hasRemainingEntries = remainingLog.isNotEmpty()
+            val nextSessionId = if (hasRemainingEntries) state.activeSessionId else null
+            if (!hasRemainingEntries && state.activeSessionId != null) {
+                sessionIdToDelete = state.activeSessionId
+            }
+
+            val remainingTotalHits = remainingLog.values.sumOf { it.hits }
+            val nextState = state.copy(
+                activeSessionId = nextSessionId,
+                usedGyroInSession = false,
+                sessionLog = remainingLog,
+                gyroSessionLog = emptyMap(),
+                lastGyroEvents = emptyList(),
+                currentCombo = if (hasRemainingEntries) minOf(state.currentCombo, remainingTotalHits) else 0,
+                bestCombo = if (hasRemainingEntries) minOf(state.bestCombo, remainingTotalHits) else 0,
+                autoSaveStatus = if (hasRemainingEntries && nextSessionId != null) "Salvando..." else null,
+                feedbackMessage = "Registro de manobras do giroscópio limpo!"
+            )
+            snapshotToSave = buildSessionSnapshot(nextState)
+            nextState
+        }
+
+        val deleteId = sessionIdToDelete
+        if (deleteId != null) {
+            viewModelScope.launch {
+                repository.deleteSession(currentUserId, deleteId)
+            }
+        } else {
+            snapshotToSave?.let { persistSessionSnapshot(it) }
         }
     }
 
@@ -304,6 +369,8 @@ class TrainingViewModel(
                 activeSessionId = null,
                 usedGyroInSession = false,
                 sessionLog = emptyMap(),
+                gyroSessionLog = emptyMap(),
+                lastGyroEvents = emptyList(),
                 currentCombo = 0,
                 bestCombo = 0,
                 autoSaveStatus = null,

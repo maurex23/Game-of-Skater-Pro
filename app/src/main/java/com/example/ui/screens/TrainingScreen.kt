@@ -27,6 +27,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
@@ -233,7 +234,8 @@ fun TrainingScreen(
                             onStop = viewModel::stopGyroMonitoring,
                             onRearm = viewModel::rearmGyroNow,
                             onSensitivityChange = viewModel::updateGyroSensitivity,
-                            onToggleAutoRearm = viewModel::toggleGyroAutoRearm
+                            onToggleAutoRearm = viewModel::toggleGyroAutoRearm,
+                            onClearGyroLog = viewModel::clearGyroLog
                         )
                     }
                 }
@@ -414,7 +416,8 @@ private fun TrainingGyroPanel(
     onStop: () -> Unit,
     onRearm: () -> Unit,
     onSensitivityChange: (Float) -> Unit,
-    onToggleAutoRearm: () -> Unit
+    onToggleAutoRearm: () -> Unit,
+    onClearGyroLog: () -> Unit
 ) {
     val phaseColor = when (uiState.gyroTelemetry.phase) {
         GyroPhase.IDLE -> TrickPurple
@@ -653,7 +656,40 @@ private fun TrainingGyroPanel(
                         }
                     }
 
-                    if (uiState.lastGyroEvents.isNotEmpty()) {
+                    if (uiState.lastGyroEvents.isNotEmpty() || uiState.gyroSessionLog.isNotEmpty()) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "REGISTRO DO GIROSCÓPIO (${uiState.lastGyroEvents.size})",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MutedConcrete
+                            )
+                            OutlinedButton(
+                                onClick = onClearGyroLog,
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("training_gyro_clear_button"),
+                                shape = CutCornerShape(6.dp),
+                                border = BorderStroke(1.dp, BailRed)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.DeleteOutline,
+                                    contentDescription = null,
+                                    tint = BailRed,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(Modifier.width(4.dp))
+                                Text(
+                                    text = "LIMPAR REGISTRO",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = BailRed
+                                )
+                            }
+                        }
+
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             uiState.lastGyroEvents.forEach { ev ->
                                 val evColor = if (ev.landed) NeonLime else BailRed

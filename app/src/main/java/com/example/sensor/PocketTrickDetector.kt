@@ -106,7 +106,7 @@ class PocketTrickDetector(
             sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME)
         }
 
-        emitTelemetry("Guarde o celular no bolso (3s)...")
+        emitTelemetry("Guarde o celular no bolso (5s)...")
     }
 
     fun rearmForNextAttempt() {
@@ -333,7 +333,7 @@ class PocketTrickDetector(
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
 
     companion object {
-        private const val ARM_DURATION_MS = 3200L
+        private const val ARM_DURATION_MS = 5000L
         private const val LANDING_WINDOW_MS = 1800L
         private const val MAX_HISTORY = 64
     }

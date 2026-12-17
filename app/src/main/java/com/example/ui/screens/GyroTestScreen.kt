@@ -25,6 +25,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
@@ -479,13 +480,40 @@ fun GyroTestScreen(
                 }
 
                 // Attempt History
-                if (uiState.attemptHistory.isNotEmpty()) {
+                if (uiState.attemptHistory.isNotEmpty() || uiState.hits > 0 || uiState.misses > 0) {
                     item {
-                        Text(
-                            text = "ÚLTIMAS DETECÇÕES",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MutedConcrete
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "ÚLTIMAS DETECÇÕES (${uiState.attemptHistory.size})",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MutedConcrete
+                            )
+                            OutlinedButton(
+                                onClick = viewModel::clearAttemptHistory,
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("gyro_clear_history_button"),
+                                shape = CutCornerShape(6.dp),
+                                border = BorderStroke(1.dp, BailRed)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.DeleteOutline,
+                                    contentDescription = null,
+                                    tint = BailRed,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(Modifier.width(4.dp))
+                                Text(
+                                    text = "LIMPAR",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = BailRed
+                                )
+                            }
+                        }
                     }
                     items(uiState.attemptHistory) { item ->
                         val color = if (item.landed) NeonLime else BailRed

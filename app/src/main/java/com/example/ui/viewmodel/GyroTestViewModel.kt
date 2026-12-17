@@ -198,6 +198,21 @@ class GyroTestViewModel(
         }
     }
 
+    fun clearAttemptHistory() {
+        _uiState.update {
+            if (it.attemptHistory.isEmpty() && it.hits == 0 && it.misses == 0) {
+                it
+            } else {
+                it.copy(
+                    hits = 0,
+                    misses = 0,
+                    attemptHistory = emptyList(),
+                    feedbackMessage = "Registro do giroscópio limpo!"
+                )
+            }
+        }
+    }
+
     fun clearFeedback() {
         _uiState.update { it.copy(feedbackMessage = null) }
     }
