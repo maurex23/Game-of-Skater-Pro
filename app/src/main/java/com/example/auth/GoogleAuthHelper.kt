@@ -2,12 +2,14 @@ package com.example.auth
 
 import android.app.Activity
 import android.content.Context
+import android.content.ContextWrapper
 import android.util.Log
 import androidx.credentials.ClearCredentialStateRequest
 import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
+import androidx.credentials.exceptions.GetCredentialException
 import com.example.data.firebase.safeFirebaseAuth
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
@@ -19,6 +21,10 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
+
+fun isGoogleSignInConfigured(context: Context): Boolean {
+    return safeFirebaseAuth(context) != null && resolveWebClientId(context) != null
+}
 
 fun attemptAutoSignIn(
     context: Context,
@@ -75,12 +81,12 @@ fun onGoogleSignInClicked(
     val firebaseAuth = safeFirebaseAuth(context)
     val clientId = resolveWebClientId(context)
     if (firebaseAuth == null || clientId == null) {
-        onAuthError("Firebase / Google Sign-In não configurado neste build (google-services.json ausente). Use o Modo Offline.")
+        onAuthError("Login Google indisponível neste build: arquivo google-services.json ausente no APK. Use o Modo Offline ou recompile com GOOGLE_SERVICES_JSON.")
         return
     }
-    val activity = context as? Activity
+    val activity = context.findActivity()
     if (activity == null) {
-        onAuthError("Contexto de Activity inválido para login.")
+        onAuthError("Contexto de Activity inválido para abrir o login Google.")
         return
     }
 
@@ -97,14 +103,32 @@ fun onGoogleSignInClicked(
                 firebaseAuth.signInWithCredential(GoogleAuthProvider.getCredential(token, null)).await()
                 onAuthSuccess()
             } else {
-                onAuthError("Tipo de credencial inesperado.")
+                onAuthError("Tipo de credencial inesperado ao entrar com Google.")
             }
         } catch (e: GetCredentialCancellationException) {
             Log.w("Auth", "Google Sign-In cancelled or dismissed: ${e.message}", e)
+            val detail = e.errorMessage?.toString()?.takeIf { it.isNotBlank() }
+                ?: e.message?.takeIf { it.isNotBlank() }
             onAuthCancelled()
+            onAuthError(
+                if (detail != null) {
+                    "Login Google cancelado/bloqueado: $detail"
+                } else {
+                    "Login Google cancelado ou recusado pelo Google Play Services (verifique o SHA-1 no Firebase Console)."
+                }
+            )
+        } catch (e: GetCredentialException) {
+            Log.e("Auth", "CredentialManager failed: ${e::class.java.simpleName} - ${e.errorMessage}", e)
+            val detail = e.errorMessage?.toString()?.takeIf { it.isNotBlank() }
+                ?: e.localizedMessage?.takeIf { it.isNotBlank() }
+                ?: e::class.java.simpleName
+            onAuthError("Erro Google Sign-In (${e::class.java.simpleName}): $detail")
         } catch (e: Exception) {
             Log.e("Auth", "Google Sign-In failed", e)
-            onAuthError(e.localizedMessage ?: "Falha ao entrar com Google.")
+            val detail = e.localizedMessage?.takeIf { it.isNotBlank() }
+                ?: e.message?.takeIf { it.isNotBlank() }
+                ?: e::class.java.simpleName
+            onAuthError("Falha ao entrar com Google: $detail")
         }
     }
 }
@@ -126,6 +150,12 @@ fun signOutUser(
             }
         }
     }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }
 
 private fun resolveWebClientId(context: Context): String? {

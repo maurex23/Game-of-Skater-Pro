@@ -17,7 +17,9 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CutCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.ElectricBolt
@@ -52,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
 import com.example.R
 import com.example.auth.attemptAutoSignIn
+import com.example.auth.isGoogleSignInConfigured
 import com.example.auth.onGoogleSignInClicked
 import com.example.ui.components.ArcadeBadge
 import com.example.ui.components.HazardStripeBar
@@ -73,8 +76,14 @@ fun AuthScreen(
     val scope = rememberCoroutineScope()
     val credentialManager = remember(context) { CredentialManager.create(context) }
 
+    val googleConfigured = remember(context) { isGoogleSignInConfigured(context) }
     var isLoading by remember { mutableStateOf(false) }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
+    var errorMessage by remember(googleConfigured) {
+        mutableStateOf(
+            if (googleConfigured) null
+            else "Login Google indisponível neste build (google-services.json ausente). Use o Modo Offline."
+        )
+    }
 
     LaunchedEffect(Unit) {
         attemptAutoSignIn(
@@ -117,10 +126,11 @@ fun AuthScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .windowInsetsPadding(WindowInsets.safeDrawing)
+                .verticalScroll(rememberScrollState())
                 .padding(20.dp)
                 .widthIn(max = 520.dp)
                 .align(Alignment.Center),
-            verticalArrangement = Arrangement.SpaceBetween,
+            verticalArrangement = Arrangement.spacedBy(18.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Column(
