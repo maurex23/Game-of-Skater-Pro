@@ -4,6 +4,8 @@ import android.content.Context
 import com.example.R
 import com.example.data.firebase.OperationType
 import com.example.data.firebase.handleFirestoreError
+import com.example.data.firebase.safeFirebaseAuth
+import com.example.data.firebase.safeFirestore
 import com.example.data.local.LocalEntryEntity
 import com.example.data.local.LocalSessionEntity
 import com.example.data.local.SessionDao
@@ -13,10 +15,8 @@ import com.example.data.model.SkateTrick
 import com.example.data.model.TrainingSession
 import com.example.data.model.TrickCategory
 import com.example.data.model.TrickLogInput
-import com.google.firebase.Firebase
 import com.google.firebase.Timestamp
 import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.auth.auth
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
@@ -52,15 +52,14 @@ data class ModeSessionSnapshot(
 )
 
 class SessionRepository(
-    private val db: FirebaseFirestore,
+    private val db: FirebaseFirestore?,
     private val sessionDao: SessionDao,
-    private val auth: FirebaseAuth = Firebase.auth
+    private val auth: FirebaseAuth? = safeFirebaseAuth()
 ) {
     constructor(context: Context) : this(
-        db = FirebaseFirestore.getInstance(
-            context.applicationContext.getString(R.string.firestore_database_id)
-        ),
-        sessionDao = SkateDatabase.getInstance(context.applicationContext).sessionDao()
+        db = safeFirestore(context),
+        sessionDao = SkateDatabase.getInstance(context.applicationContext).sessionDao(),
+        auth = safeFirebaseAuth(context)
     )
 
     private val persistScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -68,8 +67,12 @@ class SessionRepository(
 
     private fun isOffline(userId: String): Boolean = userId == OFFLINE_USER_ID
 
+    private fun requireDb(): FirebaseFirestore {
+        return db ?: throw IllegalStateException("Firebase não configurado neste build (google-services.json ausente).")
+    }
+
     private fun requireUserId(): String {
-        return auth.currentUser?.uid
+        return auth?.currentUser?.uid
             ?: throw IllegalStateException("Usuário deve entrar com Google antes de acessar o Firestore.")
     }
 
@@ -97,9 +100,10 @@ class SessionRepository(
 
         return flow {
             require(userId.isNotBlank()) { "userId não pode ser vazio" }
+            val firestore = requireDb()
             val path = "users/$userId/sessions"
             emitAll(
-                db.collection("users").document(userId).collection("sessions")
+                firestore.collection("users").document(userId).collection("sessions")
                     .orderBy("dateKey", Query.Direction.DESCENDING)
                     .snapshots()
                     .map { snapshot ->
@@ -118,7 +122,7 @@ class SessionRepository(
                             .firstOrNull()
                         if (firestoreError == null && error is CancellationException) throw error
                         val exceptionToLog = firestoreError ?: (error as? Exception)
-                        if (exceptionToLog != null && auth.currentUser?.uid == userId) {
+                        if (exceptionToLog != null && auth?.currentUser?.uid == userId) {
                             handleFirestoreError(exceptionToLog, OperationType.LIST, path)
                         }
                         throw error
@@ -150,9 +154,10 @@ class SessionRepository(
 
         return flow {
             require(userId.isNotBlank() && sessionId.isNotBlank()) { "IDs inválidos" }
+            val firestore = requireDb()
             val path = "users/$userId/sessions/$sessionId/entries"
             emitAll(
-                db.collection("users").document(userId)
+                firestore.collection("users").document(userId)
                     .collection("sessions").document(sessionId)
                     .collection("entries")
                     .snapshots()
@@ -168,7 +173,7 @@ class SessionRepository(
                             .firstOrNull()
                         if (firestoreError == null && error is CancellationException) throw error
                         val exceptionToLog = firestoreError ?: (error as? Exception)
-                        if (exceptionToLog != null && auth.currentUser?.uid == userId) {
+                        if (exceptionToLog != null && auth?.currentUser?.uid == userId) {
                             handleFirestoreError(exceptionToLog, OperationType.LIST, path)
                         }
                         throw error
@@ -243,8 +248,9 @@ class SessionRepository(
         return try {
             val uid = requireUserId()
             check(uid == userId) { "Sessão alterada; operação cancelada." }
+            val firestore = requireDb()
 
-            val sessionRef = db.collection("users").document(uid)
+            val sessionRef = firestore.collection("users").document(uid)
                 .collection("sessions").document(sessionId)
             logPath = sessionRef.path
 
@@ -258,7 +264,7 @@ class SessionRepository(
                 safeTrickId to (entryRef to entryRef.get().await())
             }
 
-            val batch = db.batch()
+            val batch = firestore.batch()
             if (sessionSnap.exists()) {
                 val existingSpot = sessionSnap.getString("spotName") ?: ""
                 val existingNotes = sessionSnap.getString("notes") ?: ""
@@ -370,8 +376,9 @@ class SessionRepository(
         return try {
             val uid = requireUserId()
             check(uid == userId) { "Sessão alterada; operação cancelada." }
+            val firestore = requireDb()
 
-            val sessionRef = db.collection("users").document(uid)
+            val sessionRef = firestore.collection("users").document(uid)
                 .collection("sessions").document(dateKey)
             val snap = sessionRef.get().await()
             if (snap.exists()) {
@@ -454,10 +461,11 @@ class SessionRepository(
         return try {
             val uid = requireUserId()
             check(uid == userId) { "Sessão alterada." }
+            val firestore = requireDb()
             val deltaHits = clampedHits - entry.hits
             val deltaMisses = clampedMisses - entry.misses
 
-            val sessionRef = db.collection("users").document(uid)
+            val sessionRef = firestore.collection("users").document(uid)
                 .collection("sessions").document(sessionId)
             val entryRef = sessionRef.collection("entries").document(entry.id)
 
@@ -465,7 +473,7 @@ class SessionRepository(
             val currentTotalHits = (sessionSnap.getLong("totalHits") ?: 0L) + deltaHits
             val currentTotalMisses = (sessionSnap.getLong("totalMisses") ?: 0L) + deltaMisses
 
-            val batch = db.batch()
+            val batch = firestore.batch()
             batch.update(
                 entryRef,
                 mapOf(
@@ -509,11 +517,12 @@ class SessionRepository(
         return try {
             val uid = requireUserId()
             check(uid == userId) { "Sessão alterada." }
-            val sessionRef = db.collection("users").document(uid)
+            val firestore = requireDb()
+            val sessionRef = firestore.collection("users").document(uid)
                 .collection("sessions").document(sessionId)
             val entriesSnap = sessionRef.collection("entries").get().await()
 
-            val batch = db.batch()
+            val batch = firestore.batch()
             entriesSnap.documents.forEach { doc ->
                 batch.delete(doc.reference)
             }
@@ -594,8 +603,9 @@ class SessionRepository(
         return try {
             val uid = requireUserId()
             check(uid == userId) { "Sessão alterada; operação cancelada." }
+            val firestore = requireDb()
 
-            val sessionRef = db.collection("users").document(uid)
+            val sessionRef = firestore.collection("users").document(uid)
                 .collection("sessions").document(safeSessionId)
             logPath = sessionRef.path
 
@@ -606,7 +616,7 @@ class SessionRepository(
                 emptySet()
             }
 
-            val batch = db.batch()
+            val batch = firestore.batch()
             if (sessionSnap.exists()) {
                 batch.update(
                     sessionRef,

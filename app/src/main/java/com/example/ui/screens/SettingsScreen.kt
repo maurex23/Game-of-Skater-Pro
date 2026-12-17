@@ -65,9 +65,8 @@ import com.example.ui.theme.HazardYellow
 import com.example.ui.theme.MutedConcrete
 import com.example.ui.theme.NeonLime
 import com.example.ui.theme.SpecialOrange
+import com.example.data.firebase.safeFirebaseAuth
 import com.example.ui.theme.SteelBorder
-import com.google.firebase.Firebase
-import com.google.firebase.auth.auth
 import kotlinx.coroutines.launch
 
 @Composable
@@ -86,7 +85,7 @@ fun SettingsScreen(
     val snackbarHostState = remember { SnackbarHostState() }
 
     var isBusy by remember { mutableStateOf(false) }
-    val currentUser = Firebase.auth.currentUser
+    val currentUser = safeFirebaseAuth(context)?.currentUser
 
     Scaffold(
         modifier = Modifier
@@ -188,7 +187,7 @@ fun SettingsScreen(
                                             context = context,
                                             credentialManager = credentialManager,
                                             onAuthSuccess = {
-                                                val uid = Firebase.auth.currentUser?.uid
+                                                val uid = safeFirebaseAuth(context)?.currentUser?.uid
                                                 scope.launch {
                                                     val syncFeedback = if (uid != null) {
                                                         onDisableOfflineAndAuthSuccess(uid)

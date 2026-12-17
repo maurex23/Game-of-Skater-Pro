@@ -70,9 +70,8 @@ import com.example.ui.theme.HazardYellow
 import com.example.ui.theme.MutedConcrete
 import com.example.ui.theme.NeonLime
 import com.example.ui.theme.SpecialOrange
+import com.example.data.firebase.safeFirebaseAuth
 import com.example.ui.theme.SteelBorder
-import com.google.firebase.Firebase
-import com.google.firebase.auth.auth
 
 private data class SkateModeDeck(
     val number: String,
@@ -152,7 +151,7 @@ fun HomeScreen(
         if (isOfflineMode) {
             "OFFLINE"
         } else {
-            Firebase.auth.currentUser?.displayName?.substringBefore(" ")?.uppercase() ?: "SKATER"
+            safeFirebaseAuth()?.currentUser?.displayName?.substringBefore(" ")?.uppercase() ?: "SKATER"
         }
     }
 

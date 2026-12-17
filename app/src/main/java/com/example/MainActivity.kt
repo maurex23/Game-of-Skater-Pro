@@ -21,6 +21,8 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import com.example.data.firebase.safeFirebaseAuth
+import com.example.data.firebase.safeFirestore
 import com.example.data.local.SkateDatabase
 import com.example.data.preferences.AppPreferences
 import com.example.data.repository.SessionRepository
@@ -37,10 +39,7 @@ import com.example.ui.viewmodel.GameOfSkateViewModel
 import com.example.ui.viewmodel.LineModeViewModel
 import com.example.ui.viewmodel.SessionsViewModel
 import com.example.ui.viewmodel.TrainingViewModel
-import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.auth.auth
-import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -62,15 +61,20 @@ fun AppContent() {
     val prefs = remember(context) { AppPreferences(context) }
     val offlineModeEnabled by prefs.offlineModeEnabled.collectAsStateWithLifecycle(initialValue = false)
 
-    var currentUser by remember { mutableStateOf(Firebase.auth.currentUser) }
+    val firebaseAuth = remember(context) { safeFirebaseAuth(context) }
+    var currentUser by remember(firebaseAuth) { mutableStateOf(firebaseAuth?.currentUser) }
 
-    DisposableEffect(Unit) {
-        val listener = FirebaseAuth.AuthStateListener { auth ->
-            currentUser = auth.currentUser
-        }
-        Firebase.auth.addAuthStateListener(listener)
-        onDispose {
-            Firebase.auth.removeAuthStateListener(listener)
+    DisposableEffect(firebaseAuth) {
+        if (firebaseAuth == null) {
+            onDispose {}
+        } else {
+            val listener = FirebaseAuth.AuthStateListener { auth ->
+                currentUser = auth.currentUser
+            }
+            firebaseAuth.addAuthStateListener(listener)
+            onDispose {
+                firebaseAuth.removeAuthStateListener(listener)
+            }
         }
     }
 
@@ -118,7 +122,7 @@ fun AppContent() {
                 onAuthSuccess = {
                     scope.launch {
                         prefs.setOfflineModeEnabled(false)
-                        currentUser = Firebase.auth.currentUser
+                        currentUser = safeFirebaseAuth(context)?.currentUser
                     }
                 },
                 onContinueOffline = {
@@ -143,9 +147,10 @@ private fun AuthenticatedSkateApp(
     val appContext = LocalContext.current.applicationContext
 
     val sharedRepository = remember(appContext) {
-        val db = FirebaseFirestore.getInstance(appContext.getString(R.string.firestore_database_id))
+        val db = safeFirestore(appContext)
+        val auth = safeFirebaseAuth(appContext)
         val dao = SkateDatabase.getInstance(appContext).sessionDao()
-        SessionRepository(db, dao)
+        SessionRepository(db, dao, auth)
     }
 
     val localSessionsCount by sharedRepository.observeLocalSessionCount()
